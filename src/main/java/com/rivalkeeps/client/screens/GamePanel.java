@@ -15,9 +15,12 @@ import javax.swing.KeyStroke;
 import javax.swing.Timer;
 
 import com.rivalkeeps.client.ClientMain;
+import com.rivalkeeps.client.render.ArtMap;
+import com.rivalkeeps.client.render.AssetLoader;
 import com.rivalkeeps.client.render.Background;
 import com.rivalkeeps.client.render.BuildingPainter;
 import com.rivalkeeps.client.render.Hud;
+import com.rivalkeeps.client.render.Sprites;
 import com.rivalkeeps.client.render.TickClock;
 import com.rivalkeeps.client.render.TroopPainter;
 import com.rivalkeeps.server.sim.ActionResult;
@@ -44,15 +47,17 @@ public final class GamePanel extends JPanel {
     private final MatchState state;
     private final TickClock clock = new TickClock(TICK_MS);
     private final Random debugRandom = new Random(SEED);
+    private final Sprites sprites = new Sprites(ArtMap.ROOT, new AssetLoader());
     private final BufferedImage background;
-    private final BuildingPainter buildings = new BuildingPainter();
-    private final TroopPainter troops = new TroopPainter();
+    private final BuildingPainter buildings = new BuildingPainter(sprites);
+    private final TroopPainter troops = new TroopPainter(sprites);
     private final Hud hud = new Hud();
     private final Timer frameTimer;
 
     public GamePanel() {
         state = new MatchState(GameConfig.defaults(), SEED, DEBUG_START_GOLD);
-        background = Background.build(ClientMain.WIDTH, ClientMain.HEIGHT);
+        background = Background.build(ClientMain.WIDTH, ClientMain.HEIGHT,
+                sprites.image(ArtMap.TILESET).map(ArtMap::grassTile));
         setPreferredSize(new Dimension(ClientMain.WIDTH, ClientMain.HEIGHT));
         setFocusable(true);
         bindDebugKey("T", this::spawnRandomTroops);
