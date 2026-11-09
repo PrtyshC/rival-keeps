@@ -12,6 +12,7 @@ import java.awt.image.BufferedImage;
 
 import javax.swing.AbstractAction;
 import javax.swing.JComponent;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 import javax.swing.Timer;
@@ -35,18 +36,22 @@ import com.rivalkeeps.shared.EntityKind;
 import com.rivalkeeps.shared.EntityView;
 import com.rivalkeeps.shared.Message;
 import com.rivalkeeps.shared.MessageType;
+import com.rivalkeeps.shared.PowerType;
 import com.rivalkeeps.shared.Side;
 import com.rivalkeeps.shared.TroopType;
 
 /**
- * The battle screen. It draws the newest server snapshot, interpolated, and sends the player's requests
- * (shop buttons, keys 1 to 8, tower slot clicks). Server messages that are not snapshots (countdown, end,
- * errors) are polled from the connection on the Swing timer. Everything here runs on the EDT.
+ * The battle screen. It draws the newest server snapshot, interpolated, and sends the player's requests:
+ * shop clicks and keys, tower builds and sells, item claims, the minigame's arrows, meteor, and surrender.
+ * Game state beyond the snapshot (minigame, items, meteor, end card) lives in BattleState. Everything here
+ * runs on the EDT.
  */
 public final class GamePanel extends JPanel {
 
     private static final long FRAME_MS = 16;
     private static final long ERROR_SHOW_MS = 2000;
+    private static final String[][] ARROW_KEYS = {{"UP", "U"}, {"DOWN", "D"}, {"LEFT", "L"}, {"RIGHT", "R"}};
+    private static final String POWER_KEYS = "ZXCVB";
 
     private final ServerConnection server;
     private final SnapshotInterpolator interpolator =
@@ -58,14 +63,13 @@ public final class GamePanel extends JPanel {
     private final Hud hud = new Hud();
     private final ShopBar shop = new ShopBar();
     private final Camera camera = new Camera(ScreenLayout.BATTLE.x, ScreenLayout.BATTLE.width);
+    private final BattleState battle = new BattleState(camera);
     private final Timer frameTimer;
 
     private ServerConnection.Received lastSeen;
     private Frame frame;
     private Side mySide;
     private long matchId = -1;
-    private String countdownText;
-    private String endText;
     private String errorText;
     private long errorUntilMs;
 
@@ -81,9 +85,7 @@ public final class GamePanel extends JPanel {
                 onClick(e.getX(), e.getY());
             }
         });
-        for (int n = 1; n <= TroopType.values().length; n++) {
-            bindHotkey(Integer.toString(n), n);
-        }
+        bindKeys();
         frameTimer = new Timer((int) FRAME_MS, e -> onFrame());
     }
 
@@ -94,53 +96,38 @@ public final class GamePanel extends JPanel {
     }
 
     private void onFrame() {
-        pollServerMessages();
+        long now = System.currentTimeMillis();
+        pollServerMessages(now);
         ServerConnection.Received received = server.latest();
         if (received != null && received != lastSeen) {
             lastSeen = received;
-            countdownText = null;
             interpolator.accept(received);
+            battle.onSnapshot(received.snapshot(), now);
         }
         frame = interpolator.frameAt(System.nanoTime());
+        if (frame != null && mySide != null) {
+            shop.update(frame.snapshot(), mySide);
+        }
         repaint();
     }
 
-    private void pollServerMessages() {
+    private void pollServerMessages(long now) {
         for (Message message = server.nextEvent(); message != null; message = server.nextEvent()) {
-            handle(message);
-        }
-    }
-
-    private void handle(Message message) {
-        switch (message.type()) {
-            case MATCH_START -> {
-                matchId = Long.parseLong(message.fields().get(0));
-                mySide = Side.valueOf(message.fields().get(1));
-                server.send(Message.of(MessageType.READY, Long.toString(matchId)));
-            }
-            case COUNTDOWN -> countdownText = message.fields().get(0);
-            case MATCH_END -> endText = endText(message);
-            case ERROR -> showError(message);
-            default -> {
+            switch (message.type()) {
+                case MATCH_START -> {
+                    matchId = Long.parseLong(message.fields().get(0));
+                    mySide = Side.valueOf(message.fields().get(1));
+                    server.send(Message.of(MessageType.READY, Long.toString(matchId)));
+                }
+                case ERROR -> showError(message);
+                default -> battle.handle(message, mySide, now);
             }
         }
-    }
-
-    private String endText(Message message) {
-        String winner = message.fields().get(0);
-        String reason = message.fields().get(1).toLowerCase().replace('_', ' ');
-        String result;
-        if (winner.equals("DRAW")) {
-            result = "Draw";
-        } else {
-            result = winner.equals(String.valueOf(mySide)) ? "You win" : "You lose";
-        }
-        return result + " (" + reason + ")";
     }
 
     private void showError(Message message) {
         if (message.fields().get(0).equals("DISCONNECTED")) {
-            endText = "Connection lost";
+            battle.connectionLost();
             return;
         }
         String text = message.fields().size() > 1 ? message.fields().get(1) : message.fields().get(0);
@@ -157,21 +144,18 @@ public final class GamePanel extends JPanel {
         if (frame == null) {
             drawWaiting(g);
         } else {
+            long now = System.currentTimeMillis();
             g.drawImage(background, 0, 0, null);
             buildings.draw(g, frame);
             troops.draw(g, frame);
-            hud.draw(g, frame, mySide, banner());
-            shop.draw(g, frame.snapshot().myGold());
+            battle.drawBattle(g, camera, now);
+            hud.draw(g, frame, mySide, battle.banner(now));
+            battle.drawMinigame(g, frame.snapshot(), now);
+            shop.draw(g);
+            battle.drawEnd(g);
             drawError(g);
         }
         g.dispose();
-    }
-
-    private Hud.Banner banner() {
-        if (endText != null) {
-            return new Hud.Banner(endText, true);
-        }
-        return countdownText == null ? null : new Hud.Banner(countdownText, false);
     }
 
     private void drawWaiting(Graphics2D g) {
@@ -191,28 +175,46 @@ public final class GamePanel extends JPanel {
     }
 
     private void onClick(int x, int y) {
-        if (frame == null) {
+        if (frame == null || battle.isEnded()) {
             return;
         }
-        long gold = frame.snapshot().myGold();
-        if (ScreenLayout.SHOP.contains(x, y)) {
-            send(shop.click(x, y, gold));
-        } else if (ScreenLayout.BATTLE.contains(x, y) && mySide != null && shop.selectedTower() != null) {
-            int slot = emptySlotAt(x, y);
-            if (slot >= 0) {
-                server.send(ShopBar.buildMessage(slot, shop.selectedTower()));
+        long now = System.currentTimeMillis();
+        long itemId = battle.claimAt(x, y, now);
+        if (itemId >= 0) {
+            send(Message.of(MessageType.CLAIM_ITEM, Long.toString(itemId)));
+        } else if (ScreenLayout.SHOP.contains(x, y)) {
+            ShopBar.Click click = shop.click(x, y);
+            if (click.message() != null && (!click.confirm() || confirmMeteor())) {
+                send(click.message());
             }
+        } else if (ScreenLayout.BATTLE.contains(x, y) && mySide != null) {
+            battleClick(x, y);
         }
         repaint();
     }
 
-    /** The empty slot of this player under the click, or -1. */
-    private int emptySlotAt(int x, int y) {
+    /** Clicking one of your slots sells a building there, or builds the selected tower in an empty one. */
+    private void battleClick(int x, int y) {
+        int slot = slotUnder(x, y);
+        if (slot < 0) {
+            return;
+        }
+        if (occupied(slot)) {
+            if (confirm("Sell this building for half its cost?", "Sell building")) {
+                send(ShopBar.sellMessage(slot));
+            }
+        } else if (shop.selectedTower() != null) {
+            send(ShopBar.buildMessage(slot, shop.selectedTower()));
+        }
+    }
+
+    /** The slot of this player under the click, empty or not, or -1. */
+    private int slotUnder(int x, int y) {
         for (int slot = 0; slot < Arena.slotCount(); slot++) {
             int cx = (int) Math.round(camera.screenX(Arena.slotX(mySide, slot)));
             boolean inside = Math.abs(x - cx) <= BuildingPainter.BUILDING_W / 2
                     && y >= ScreenLayout.LANE_Y - BuildingPainter.BUILDING_H && y <= ScreenLayout.LANE_Y;
-            if (inside && !occupied(slot)) {
+            if (inside) {
                 return slot;
             }
         }
@@ -229,19 +231,55 @@ public final class GamePanel extends JPanel {
         return false;
     }
 
+    private boolean confirmMeteor() {
+        return confirm("Spend " + ShopBar.meteorCost() + " gold on a Meteor? It destroys the enemy castle in 5 s.",
+                "Meteor");
+    }
+
+    private boolean confirm(String text, String title) {
+        return JOptionPane.showConfirmDialog(this, text, title, JOptionPane.YES_NO_OPTION)
+                == JOptionPane.YES_OPTION;
+    }
+
     private void send(Message message) {
         if (message != null) {
             server.send(message);
         }
+        repaint();
     }
 
-    private void bindHotkey(String key, int number) {
+    private void bindKeys() {
+        for (String[] arrow : ARROW_KEYS) {
+            char code = arrow[1].charAt(0);
+            bind(arrow[0], () -> send(battle.arrow(code, System.currentTimeMillis())));
+        }
+        for (int n = 1; n <= TroopType.values().length; n++) {
+            int number = n;
+            bind(Integer.toString(n), () -> send(shop.troopHotkey(number)));
+        }
+        for (char key : POWER_KEYS.toCharArray()) {
+            bind(Character.toString(key), () -> send(shop.powerHotkey(key)));
+        }
+        bind("M", () -> {
+            if (shop.canAffordMeteor() && confirmMeteor()) {
+                send(ShopBar.usePower(PowerType.METEOR));
+            }
+        });
+        bind("ESCAPE", () -> {
+            if (mySide != null && confirm("Surrender this match? The other lord wins.", "Surrender")) {
+                send(Message.of(MessageType.SURRENDER));
+            }
+        });
+    }
+
+    /** Binds a key to an action. Keys do nothing before the match starts or after it ends. */
+    private void bind(String key, Runnable action) {
         getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(key), key);
         getActionMap().put(key, new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                if (frame != null) {
-                    send(shop.troopHotkey(number, frame.snapshot().myGold()));
+                if (frame != null && !battle.isEnded()) {
+                    action.run();
                 }
             }
         });

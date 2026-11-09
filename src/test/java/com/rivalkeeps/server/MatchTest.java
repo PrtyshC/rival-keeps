@@ -89,9 +89,29 @@ class MatchTest {
         assertTrue(f.a.has(MessageType.STATE), "snapshots start once the countdown ends");
     }
 
+    /** Defaults, but with a starting purse, so a test can buy things. Real matches start at 0 gold. */
+    private static GameConfig withStartGold(double gold) {
+        GameConfig defaults = GameConfig.defaults();
+        var settings = new java.util.HashMap<>(defaults.settings());
+        settings.put("start_gold", gold);
+        return new GameConfig(defaults.troops(), defaults.towers(), defaults.upgrades(),
+                defaults.powers(), settings, defaults.drops());
+    }
+
+    @Test
+    void aNewMatchStartsWithNoGold() {
+        Fixture f = new Fixture(GameConfig.defaults());
+        f.startAndRun();
+        f.match.submit(Side.A, new PlayerAction.BuyTroop(TroopType.MILITIA));
+        f.match.tick();
+        assertEquals(0, f.a.lastSnapshot().myGold());
+        assertEquals("NOT_ENOUGH_GOLD", f.a.messages.stream()
+                .filter(m -> m.type() == MessageType.ERROR).findFirst().orElseThrow().fields().get(0));
+    }
+
     @Test
     void buyingATroopShowsInBothPlayersSnapshots() {
-        Fixture f = new Fixture(GameConfig.defaults());
+        Fixture f = new Fixture(withStartGold(500));
         f.startAndRun();
         f.match.submit(Side.A, new PlayerAction.BuyTroop(TroopType.MILITIA));
         f.match.tick();
@@ -106,12 +126,12 @@ class MatchTest {
 
     @Test
     void eachPlayerSeesOnlyTheirOwnGold() {
-        Fixture f = new Fixture(GameConfig.defaults());
+        Fixture f = new Fixture(withStartGold(500));
         f.startAndRun();
         f.match.submit(Side.A, new PlayerAction.BuyTroop(TroopType.MILITIA));
         f.match.tick();
 
-        long startGold = (long) GameConfig.defaults().setting("start_gold");
+        long startGold = 500;
         long militiaCost = GameConfig.defaults().troops().get(TroopType.MILITIA).cost();
         assertEquals(startGold - militiaCost, f.a.lastSnapshot().myGold());
         assertEquals(startGold, f.b.lastSnapshot().myGold());
@@ -143,6 +163,7 @@ class MatchTest {
         GameConfig defaults = GameConfig.defaults();
         var settings = new java.util.HashMap<>(defaults.settings());
         settings.put("castle_hp", 20.0);
+        settings.put("start_gold", 500.0);
         GameConfig weak = new GameConfig(defaults.troops(), defaults.towers(), defaults.upgrades(),
                 defaults.powers(), settings, defaults.drops());
         Fixture f = new Fixture(weak);

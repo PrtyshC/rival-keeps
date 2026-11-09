@@ -14,5 +14,8 @@ public enum ActionResult {
     MAX_LEVEL,
     ON_COOLDOWN,
     ALREADY_USED,
-    MATCH_OVER
+    MATCH_OVER,
+    STALE_SEQUENCE,
+    NO_SUCH_ITEM,
+    ITEM_EXPIRED
 }

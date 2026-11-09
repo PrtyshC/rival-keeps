@@ -12,10 +12,12 @@ import java.util.logging.Logger;
 import com.rivalkeeps.shared.GameConfig;
 import com.rivalkeeps.shared.Message;
 import com.rivalkeeps.shared.MessageType;
+import com.rivalkeeps.shared.PowerType;
 import com.rivalkeeps.shared.Protocol;
 import com.rivalkeeps.shared.Side;
 import com.rivalkeeps.shared.TowerType;
 import com.rivalkeeps.shared.TroopType;
+import com.rivalkeeps.shared.UpgradeType;
 
 /**
  * Accepts clients and routes their messages (plan 6.2). Phase 4 pairs the first two clients who say HELLO
@@ -81,14 +83,47 @@ public final class Server implements ClientConnection.Listener {
 
     @Override
     public void onMessage(ClientConnection from, Message message) {
+        try {
+            route(from, message);
+        } catch (IllegalArgumentException e) {
+            // Bad enum names and bad numbers both land here, so one bad line cannot crash the reader.
+            from.send(Message.of(MessageType.ERROR, "BAD_LINE", "a message from the client could not be read"));
+        }
+    }
+
+    private void route(ClientConnection from, Message message) {
         switch (message.type()) {
             case HELLO -> hello(from, message);
             case READY -> ready(from);
-            case BUY_TROOP -> buyTroop(from, message);
-            case BUILD_TOWER -> buildTower(from, message);
+            case BUY_TROOP -> forward(from, new PlayerAction.BuyTroop(TroopType.valueOf(field(message, 0))));
+            case BUILD_TOWER -> forward(from, new PlayerAction.BuildTower(intField(message, 0),
+                    TowerType.valueOf(field(message, 1))));
+            case SELL_TOWER -> forward(from, new PlayerAction.SellTower(intField(message, 0)));
+            case BUY_UPGRADE -> forward(from, new PlayerAction.BuyUpgrade(UpgradeType.valueOf(field(message, 0))));
+            case USE_POWER -> forward(from, new PlayerAction.UsePower(PowerType.valueOf(field(message, 0))));
+            // The time is taken here, on the reader thread, so the wait for the next tick is not counted.
+            case SEQ_SUBMIT -> forward(from, new PlayerAction.SubmitSequence(longField(message, 0),
+                    field(message, 1), System.nanoTime()));
+            case CLAIM_ITEM -> forward(from, new PlayerAction.ClaimItem(longField(message, 0)));
+            case SURRENDER -> forward(from, new PlayerAction.Surrender());
             default -> from.send(Message.of(MessageType.ERROR, "NOT_SUPPORTED",
                     "this message is not supported yet"));
         }
+    }
+
+    private static String field(Message message, int index) {
+        if (index >= message.fields().size()) {
+            throw new IllegalArgumentException("missing field " + index + " in " + message.type());
+        }
+        return message.fields().get(index);
+    }
+
+    private static int intField(Message message, int index) {
+        return Integer.parseInt(field(message, index));
+    }
+
+    private static long longField(Message message, int index) {
+        return Long.parseLong(field(message, index));
     }
 
     @Override
@@ -143,24 +178,13 @@ public final class Server implements ClientConnection.Listener {
         seat.match().onReady(seat.side());
     }
 
-    private void buyTroop(ClientConnection from, Message message) {
+    /** Hands a game request to the player's match. The match applies it on its next tick. */
+    private static void forward(ClientConnection from, PlayerAction action) {
         Seat seat = from.seat();
         if (seat == null) {
             from.send(Message.of(MessageType.ERROR, "NOT_IN_MATCH", "you are not in a match"));
             return;
         }
-        TroopType type = TroopType.valueOf(message.fields().get(0));
-        seat.match().submit(seat.side(), new PlayerAction.BuyTroop(type));
-    }
-
-    private void buildTower(ClientConnection from, Message message) {
-        Seat seat = from.seat();
-        if (seat == null) {
-            from.send(Message.of(MessageType.ERROR, "NOT_IN_MATCH", "you are not in a match"));
-            return;
-        }
-        int slot = Integer.parseInt(message.fields().get(0));
-        TowerType type = TowerType.valueOf(message.fields().get(1));
-        seat.match().submit(seat.side(), new PlayerAction.BuildTower(slot, type));
+        seat.match().submit(seat.side(), action);
     }
 }

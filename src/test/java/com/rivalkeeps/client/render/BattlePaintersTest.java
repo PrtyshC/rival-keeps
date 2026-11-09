@@ -56,7 +56,7 @@ class BattlePaintersTest {
                 new EntityView(7, EntityKind.BUILDING, TowerType.BARRACKS.name(), Side.B, 850, 500, 500,
                         EntityAction.IDLE));
         Snapshot snapshot = new Snapshot(100, 5_000, false, 300, 0, 2500, 3000, 3000, 3000, entities,
-                Map.of(), Map.of(), Map.of(), 2, 1);
+                Map.of(), Map.of(), Map.of(), 2, 1, Map.of(), 0L);
         Frame frame = new Frame(snapshot, Map.of(1L, 301.5, 2L, 699.0));
 
         BufferedImage img = new BufferedImage(1280, 720, BufferedImage.TYPE_INT_RGB);

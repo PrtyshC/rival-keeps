@@ -30,10 +30,7 @@ final class RandomDrops {
         throw new IllegalStateException("drop table does not cover roll " + roll);
     }
 
-    /**
-     * Applies an instant drop. Chests, relics and crates are claimed by clicking them on the lane, which
-     * arrives in Phase 5. Until then, applying one throws rather than silently losing the reward.
-     */
+    /** Applies a drop. Chests, relics and crates wait on the lane to be clicked, so they become items. */
     static void apply(MatchState s, Side side, DropEntry drop) {
         switch (drop.kind()) {
             case NOTHING -> {
@@ -45,8 +42,7 @@ final class RandomDrops {
                 }
             }
             case BOLT -> lightning(s, side, drop.amount());
-            case CHEST, RELIC, CRATE -> throw new UnsupportedOperationException(
-                    drop.kind() + " needs the claimable-item code, which arrives in Phase 5");
+            case CHEST, RELIC, CRATE -> s.items().spawn(s, side, drop.kind());
         }
     }
 

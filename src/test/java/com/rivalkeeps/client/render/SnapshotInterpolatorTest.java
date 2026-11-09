@@ -25,7 +25,7 @@ class SnapshotInterpolatorTest {
         EntityView troop = new EntityView(7, EntityKind.TROOP, "MILITIA", Side.A, troopX, 50, 50,
                 EntityAction.WALK);
         Snapshot snapshot = new Snapshot(tick, tick * 50, false, 0, 0, 3000, 3000, 3000, 3000,
-                List.of(troop), Map.of(), Map.of(), Map.of(), 0, 0);
+                List.of(troop), Map.of(), Map.of(), Map.of(), 0, 0, Map.of(), 0L);
         return new Received(snapshot, arrivedNanos);
     }
 
@@ -58,7 +58,7 @@ class SnapshotInterpolatorTest {
     void newTroopAppearsWhereItIs() {
         SnapshotInterpolator interpolator = new SnapshotInterpolator(50);
         interpolator.accept(new Received(new Snapshot(1, 50, false, 0, 0, 3000, 3000, 3000, 3000,
-                List.of(), Map.of(), Map.of(), Map.of(), 0, 0), T0));
+                List.of(), Map.of(), Map.of(), Map.of(), 0, 0, Map.of(), 0L), T0));
         interpolator.accept(received(2, 120, T0 + 50 * MS));
         assertEquals(120.0, x(interpolator, T0 + 80 * MS), 1e-9);
     }

@@ -5,14 +5,16 @@ import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.util.Map;
 
 import com.rivalkeeps.shared.Side;
 import com.rivalkeeps.shared.Snapshot;
+import com.rivalkeeps.shared.UpgradeType;
 
 /**
- * Draws the top bar (castle HP, your gold, clock, overtime), the empty minigame box (Phase 5), and a
- * centre banner for the countdown or the end of the match. Only your own gold is shown; the opponent's
- * gold never reaches this client. Called from GamePanel.paintComponent on the Event Dispatch Thread.
+ * Draws the top bar (castle HP, your gold and streak, clock, overtime, upgrade levels for both players) and a
+ * centre banner for the countdown or the overtime flash. Only your own gold and streak are shown; the
+ * opponent's never reach this client. Called from GamePanel.paintComponent on the Event Dispatch Thread.
  */
 public final class Hud {
 
@@ -22,15 +24,14 @@ public final class Hud {
 
     private static final Font BIG = new Font(Font.SANS_SERIF, Font.BOLD, 18);
     private static final Font SMALL = new Font(Font.SANS_SERIF, Font.PLAIN, 14);
+    private static final Font TINY = new Font(Font.SANS_SERIF, Font.PLAIN, 11);
     private static final Font HUGE = new Font(Font.SANS_SERIF, Font.BOLD, 64);
     private static final Color PANEL = new Color(0x1E2430);
-    private static final Color PANEL_EDGE = new Color(0x3C4558);
     private static final int BAR_W = 300;
 
     public void draw(Graphics2D g, Frame frame, Side mySide, Banner banner) {
         Snapshot s = frame.snapshot();
         drawTopBar(g, s, mySide);
-        drawMinigameBox(g);
         if (banner != null) {
             drawBanner(g, banner);
         }
@@ -40,8 +41,8 @@ public final class Hud {
         Rectangle hud = ScreenLayout.HUD;
         g.setColor(PANEL);
         g.fillRect(hud.x, hud.y, hud.width, hud.height);
-        drawCastleSide(g, Side.A, s.castleAHp(), s.castleAMax(), 20, mySide, s.myGold());
-        drawCastleSide(g, Side.B, s.castleBHp(), s.castleBMax(), hud.width - 20 - BAR_W, mySide, s.myGold());
+        drawCastleSide(g, Side.A, s, 20, mySide);
+        drawCastleSide(g, Side.B, s, hud.width - 20 - BAR_W, mySide);
 
         g.setFont(BIG);
         g.setColor(Palette.TEXT);
@@ -52,7 +53,9 @@ public final class Hud {
         }
     }
 
-    private static void drawCastleSide(Graphics2D g, Side side, int hp, int maxHp, int x, Side mySide, long gold) {
+    private static void drawCastleSide(Graphics2D g, Side side, Snapshot s, int x, Side mySide) {
+        int hp = side == Side.A ? s.castleAHp() : s.castleBHp();
+        int maxHp = side == Side.A ? s.castleAMax() : s.castleBMax();
         g.setFont(BIG);
         g.setColor(Palette.of(side));
         String label = (side == Side.A ? "BLUE" : "RED") + " castle" + (side == mySide ? " (you)" : "");
@@ -62,20 +65,27 @@ public final class Hud {
         g.setColor(Palette.TEXT);
         String line = hp + " / " + maxHp;
         if (side == mySide) {
-            line += "    Gold: " + gold + "    Streak: --";
+            line += "    Gold: " + s.myGold() + "    Streak: " + s.myStreak();
         }
         g.drawString(line, x, 62);
+        g.setFont(TINY);
+        g.drawString(upgradeLine(side == Side.A ? s.upgradesA() : s.upgradesB()), x, 76);
     }
 
-    private static void drawMinigameBox(Graphics2D g) {
-        Rectangle box = ScreenLayout.MINIGAME;
-        g.setColor(PANEL);
-        g.fillRect(box.x, box.y, box.width, box.height);
-        g.setColor(PANEL_EDGE);
-        g.drawRect(box.x, box.y, box.width - 1, box.height - 1);
-        g.setFont(BIG);
-        g.setColor(Palette.TEXT);
-        g.drawString("MINIGAME  (Phase 5)", box.x + 16, box.y + 28);
+    /** Upgrade levels as small text, for example "Farms 2   Masonry 1". Both players' levels are public. */
+    static String upgradeLine(Map<UpgradeType, Integer> levels) {
+        if (levels.isEmpty()) {
+            return "No upgrades yet";
+        }
+        StringBuilder line = new StringBuilder();
+        for (UpgradeType type : UpgradeType.values()) {
+            Integer level = levels.get(type);
+            if (level != null) {
+                line.append(line.isEmpty() ? "" : "   ").append(type.name().toLowerCase().replace('_', ' '))
+                        .append(' ').append(level);
+            }
+        }
+        return line.toString();
     }
 
     private static void drawBanner(Graphics2D g, Banner banner) {
@@ -89,7 +99,7 @@ public final class Hud {
         centerText(g, banner.text(), battle.x + battle.width / 2, battle.y + battle.height / 2);
     }
 
-    static String formatClock(long elapsedMs) {
+    public static String formatClock(long elapsedMs) {
         long totalSeconds = elapsedMs / 1000;
         return String.format("%02d:%02d", totalSeconds / 60, totalSeconds % 60);
     }

@@ -1,5 +1,7 @@
 package com.rivalkeeps.server.sim;
 
+import com.rivalkeeps.shared.Message;
+import com.rivalkeeps.shared.MessageType;
 import com.rivalkeeps.shared.Side;
 
 /**
@@ -17,6 +19,7 @@ public final class Simulation {
             return;
         }
         s.beginTick(dtMs);
+        s.items().expire(s);
         for (Side side : Side.values()) {
             Economy.payPassiveIncome(s, side, dtMs);
         }
@@ -36,6 +39,7 @@ public final class Simulation {
         if (meteor != null) {
             meteor.advance(dtMs);
             if (meteor.hasLanded()) {
+                s.tellBoth(Message.of(MessageType.EVENT, "METEOR_IMPACT", meteor.buyer().opponent().name()));
                 s.castle(meteor.buyer().opponent()).damage(Integer.MAX_VALUE);
                 s.endMatch(meteor.buyer(), EndReason.METEOR);
                 return;

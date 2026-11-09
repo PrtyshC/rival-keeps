@@ -22,6 +22,7 @@ final class SideState {
     private final Deque<TroopType> queue = new ArrayDeque<>();
     private long spawnCooldownMs;
     private long incomeProgressMs;
+    private long goldenHourMs;
     private final Map<UpgradeType, Integer> upgrades = new EnumMap<>(UpgradeType.class);
     private final Map<PowerType, Long> cooldownsMs = new EnumMap<>(PowerType.class);
     private final Map<PowerType, Long> activeMs = new EnumMap<>(PowerType.class);
@@ -104,11 +105,29 @@ final class SideState {
         usedOnce.add(type);
     }
 
+    Map<PowerType, Long> activePowers() {
+        return Map.copyOf(activeMs);
+    }
+
+    /** Golden Hour (a relic): minigame gold is doubled while it runs. Claiming again restarts it. */
+    void startGoldenHour(long ms) {
+        goldenHourMs = ms;
+    }
+
+    boolean isGoldenHour() {
+        return goldenHourMs > 0;
+    }
+
+    long goldenHourLeftMs() {
+        return goldenHourMs;
+    }
+
     /** Counts down every cooldown and active power, and drops the ones that have finished. */
     void tickTimers(long dt) {
         cooldownsMs.replaceAll((k, v) -> v - dt);
         cooldownsMs.values().removeIf(v -> v <= 0);
         activeMs.replaceAll((k, v) -> v - dt);
         activeMs.values().removeIf(v -> v <= 0);
+        goldenHourMs = Math.max(0, goldenHourMs - dt);
     }
 }

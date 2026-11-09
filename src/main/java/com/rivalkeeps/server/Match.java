@@ -12,6 +12,7 @@ import java.util.logging.Logger;
 
 import com.rivalkeeps.server.sim.ActionResult;
 import com.rivalkeeps.server.sim.MatchState;
+import com.rivalkeeps.server.sim.Notice;
 import com.rivalkeeps.server.sim.Simulation;
 import com.rivalkeeps.shared.GameConfig;
 import com.rivalkeeps.shared.Message;
@@ -105,6 +106,7 @@ public final class Match {
         boolean over;
         lock.lock();
         try {
+            state.observeWallClock(System.nanoTime());
             over = advance(out);
         } catch (RuntimeException e) {
             LOG.log(Level.SEVERE, "match " + id + " stopped after an error", e);
@@ -157,6 +159,7 @@ public final class Match {
         countdownLeftMs -= tickMs;
         if (countdownLeftMs <= 0) {
             phase = Phase.RUNNING;
+            state.startMinigames();
             return;
         }
         long secondsLeft = seconds(countdownLeftMs);
@@ -174,6 +177,9 @@ public final class Match {
             }
         }
         Simulation.step(state, tickMs);
+        for (Notice notice : state.drainNotices()) {
+            out.add(new Outgoing(notice.to(), notice.message()));
+        }
         for (Side side : Side.values()) {
             out.add(new Outgoing(side, SnapshotCodec.toMessage(SnapshotBuilder.build(state, side, lastX))));
         }

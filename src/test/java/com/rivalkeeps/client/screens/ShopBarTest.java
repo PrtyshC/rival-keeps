@@ -1,60 +1,141 @@
 package com.rivalkeeps.client.screens;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
 import com.rivalkeeps.client.render.ScreenLayout;
 import com.rivalkeeps.shared.Message;
 import com.rivalkeeps.shared.MessageType;
+import com.rivalkeeps.shared.PowerType;
+import com.rivalkeeps.shared.Side;
+import com.rivalkeeps.shared.Snapshot;
 import com.rivalkeeps.shared.TowerType;
 import com.rivalkeeps.shared.TroopType;
 
 /** Clicks and keys in the shop turn into the right protocol messages, and only when affordable. */
 class ShopBarTest {
 
-    /** Centre of the first troop button (the Militia), in screen pixels. */
-    private static final int MILITIA_X = ScreenLayout.SHOP.x + 16 + 30;
-    private static final int MILITIA_Y = ScreenLayout.SHOP.y + 50 + 20;
-    /** Centre of the first tower button (the Archer Tower). */
-    private static final int ARCHER_TOWER_X = ScreenLayout.SHOP.x + 16 + 30;
-    private static final int ARCHER_TOWER_Y = ScreenLayout.SHOP.y + 120 + 20;
+    private static final int TAB_TROOPS = 0;
+    private static final int TAB_TOWERS = 1;
+    private static final int TAB_POWERS = 3;
+
+    private static Snapshot withGold(long gold, Map<PowerType, Long> cooldowns) {
+        return new Snapshot(0, 0, false, gold, 0, 3000, 3000, 3000, 3000, List.of(), cooldowns,
+                Map.of(), Map.of(), 0, 0, Map.of(), 0L);
+    }
+
+    private static Snapshot withGold(long gold) {
+        return withGold(gold, Map.of());
+    }
+
+    /** Centre of a tab button, in screen pixels. */
+    private static int[] tabCentre(int tab) {
+        return new int[] {ScreenLayout.SHOP.x + 16 + tab * 116 + 55, ScreenLayout.SHOP.y + 38 + 11};
+    }
+
+    /** Centre of the nth item button in the current tab. */
+    private static int[] itemCentre(int index) {
+        return new int[] {ScreenLayout.SHOP.x + 16 + index * 72 + 33, ScreenLayout.SHOP.y + 74 + 23};
+    }
+
+    private static ShopBar.Click clickTab(ShopBar shop, int tab) {
+        int[] at = tabCentre(tab);
+        return shop.click(at[0], at[1]);
+    }
+
+    private static ShopBar.Click clickItem(ShopBar shop, int index) {
+        int[] at = itemCentre(index);
+        return shop.click(at[0], at[1]);
+    }
 
     @Test
     void clickingAffordableTroopBuysIt() {
-        Message message = new ShopBar().click(MILITIA_X, MILITIA_Y, 100);
+        ShopBar shop = new ShopBar();
+        shop.update(withGold(100), Side.A);
+        Message message = clickItem(shop, 0).message();
         assertEquals(MessageType.BUY_TROOP, message.type());
         assertEquals(TroopType.MILITIA.name(), message.fields().get(0));
     }
 
     @Test
     void clickingUnaffordableTroopSendsNothing() {
-        assertNull(new ShopBar().click(MILITIA_X, MILITIA_Y, 10));
+        ShopBar shop = new ShopBar();
+        shop.update(withGold(10), Side.A);
+        assertNull(clickItem(shop, 0).message());
     }
 
     @Test
     void clickingATowerSelectsItAndClickingAgainCancels() {
         ShopBar shop = new ShopBar();
-        assertNull(shop.click(ARCHER_TOWER_X, ARCHER_TOWER_Y, 1000));
+        shop.update(withGold(1000), Side.A);
+        clickTab(shop, TAB_TOWERS);
+        assertNull(clickItem(shop, 0).message());
         assertEquals(TowerType.ARROW_TOWER, shop.selectedTower());
-        assertNull(shop.click(ARCHER_TOWER_X, ARCHER_TOWER_Y, 1000));
+        clickItem(shop, 0);
         assertNull(shop.selectedTower());
     }
 
     @Test
     void keyOneBuysTheFirstTroopAndOutOfRangeKeysDoNothing() {
         ShopBar shop = new ShopBar();
-        assertEquals(TroopType.MILITIA.name(), shop.troopHotkey(1, 100).fields().get(0));
-        assertNull(shop.troopHotkey(9, 100));
-        assertNull(shop.troopHotkey(0, 100));
+        shop.update(withGold(100), Side.A);
+        assertEquals(TroopType.MILITIA.name(), shop.troopHotkey(1).fields().get(0));
+        assertNull(shop.troopHotkey(9));
+        assertNull(shop.troopHotkey(0));
     }
 
     @Test
-    void buildMessageNamesTheSlotAndTower() {
-        Message message = ShopBar.buildMessage(2, TowerType.BALLISTA);
-        assertEquals(MessageType.BUILD_TOWER, message.type());
-        assertEquals("2", message.fields().get(0));
-        assertEquals("BALLISTA", message.fields().get(1));
+    void powerKeysUseTheMatchingPowerWhenReady() {
+        ShopBar shop = new ShopBar();
+        shop.update(withGold(300), Side.A);
+        Message message = shop.powerHotkey('z');
+        assertEquals(MessageType.USE_POWER, message.type());
+        assertEquals(PowerType.RALLY.name(), message.fields().get(0));
+        assertNull(shop.powerHotkey('q'));
+    }
+
+    @Test
+    void aPowerOnCooldownIsNotSentAgain() {
+        ShopBar shop = new ShopBar();
+        shop.update(withGold(300, Map.of(PowerType.RALLY, 5000L)), Side.A);
+        assertNull(shop.powerHotkey('z'));
+    }
+
+    @Test
+    void meteorAsksForConfirmationBeforeItIsSent() {
+        ShopBar shop = new ShopBar();
+        shop.update(withGold(20_000), Side.A);
+        clickTab(shop, TAB_POWERS);
+        ShopBar.Click click = clickItem(shop, 5);
+        assertTrue(click.confirm());
+        assertEquals(PowerType.METEOR.name(), click.message().fields().get(0));
+    }
+
+    @Test
+    void shopTabsSwitchWhatTheRowShows() {
+        ShopBar shop = new ShopBar();
+        shop.update(withGold(20_000), Side.A);
+        clickTab(shop, TAB_POWERS);
+        assertFalse(clickItem(shop, 0).confirm());
+        clickTab(shop, TAB_TROOPS);
+        assertEquals(MessageType.BUY_TROOP, clickItem(shop, 0).message().type());
+    }
+
+    @Test
+    void buildAndSellMessagesNameTheSlot() {
+        Message build = ShopBar.buildMessage(2, TowerType.BALLISTA);
+        assertEquals(MessageType.BUILD_TOWER, build.type());
+        assertEquals("2", build.fields().get(0));
+        assertEquals("BALLISTA", build.fields().get(1));
+        Message sell = ShopBar.sellMessage(3);
+        assertEquals(MessageType.SELL_TOWER, sell.type());
+        assertEquals("3", sell.fields().get(0));
     }
 }

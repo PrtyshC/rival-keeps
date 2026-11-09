@@ -12,7 +12,7 @@ import java.util.Map;
  */
 public final class SnapshotCodec {
 
-    private static final int STATE_FIELD_COUNT = 13;
+    private static final int STATE_FIELD_COUNT = 15;
 
     private SnapshotCodec() {
     }
@@ -31,7 +31,9 @@ public final class SnapshotCodec {
                 encodeUpgrades(s.upgradesA()),
                 encodeUpgrades(s.upgradesB()),
                 Integer.toString(s.queueA()),
-                Integer.toString(s.queueB())));
+                Integer.toString(s.queueB()),
+                encodeCooldowns(s.activePowers()),
+                Long.toString(s.goldenHourLeftMs())));
     }
 
     public static Snapshot fromMessage(Message m) {
@@ -54,7 +56,9 @@ public final class SnapshotCodec {
                 decodeUpgrades(f.get(9)),
                 decodeUpgrades(f.get(10)),
                 parseInt(f.get(11)),
-                parseInt(f.get(12)));
+                parseInt(f.get(12)),
+                decodeCooldowns(f.get(13)),
+                parseLong(f.get(14)));
     }
 
     // entities: id,kind,type,side,x,hp,maxHp,action;...
@@ -97,7 +101,7 @@ public final class SnapshotCodec {
         return out;
     }
 
-    // myCooldowns: RALLY:12000,VOLLEY:0,...   (milliseconds left)
+    // myCooldowns and activePowers: RALLY:12000,VOLLEY:0,...   (milliseconds left)
     private static String encodeCooldowns(Map<PowerType, Long> cooldowns) {
         List<String> items = new ArrayList<>();
         cooldowns.entrySet().stream()

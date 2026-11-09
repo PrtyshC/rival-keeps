@@ -3,9 +3,11 @@ package com.rivalkeeps.server.sim;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.SplittableRandom;
 
 import com.rivalkeeps.shared.GameConfig;
+import com.rivalkeeps.shared.Message;
 import com.rivalkeeps.shared.PowerType;
 import com.rivalkeeps.shared.Side;
 import com.rivalkeeps.shared.TowerType;
@@ -14,11 +16,12 @@ import com.rivalkeeps.shared.TroopType;
 import com.rivalkeeps.shared.UpgradeType;
 
 /**
- * All state of one match: castles, troops, buildings, both sides' gold and timers, any meteor in flight,
- * and the clock. The public methods are the player actions. Each one checks its rules and changes state
- * in one step, so a purchase is atomic. Simulation.step advances the clock.
+ * All state of one match: castles, troops, buildings, both sides' gold and timers, the minigame, any meteor
+ * in flight, and the clock. The public methods are the player actions. Each one checks its rules and
+ * changes state in one step, so a purchase is atomic. Simulation.step advances the clock.
  *
- * Only the match's own thread may call into this object. The server (Phase 4) makes sure of that.
+ * Only the match's own thread may call into this object. Messages for players are queued as notices and
+ * sent by Match after the lock is released.
  */
 public final class MatchState {
 
@@ -26,12 +29,16 @@ public final class MatchState {
     private final long seed;
     private final SplittableRandom rng;
     private final SideState[] sides = new SideState[Side.values().length];
+    private final SequenceService[] minigames = new SequenceService[Side.values().length];
     private final Castle[] castles = new Castle[Side.values().length];
     private final List<Troop> troops = new ArrayList<>();
     private final List<Tower> towers = new ArrayList<>();
+    private final ClaimableItems items = new ClaimableItems();
+    private final Outbox outbox = new Outbox();
     private long nextId = 1;
     private long tick;
     private long elapsedMs;
+    private long wallNanos;
     private boolean overtime;
     private MeteorFall meteor;
     private boolean ended;
@@ -44,6 +51,7 @@ public final class MatchState {
         this.rng = new SplittableRandom(seed);
         for (Side side : Side.values()) {
             sides[side.ordinal()] = new SideState(startGold);
+            minigames[side.ordinal()] = new SequenceService(side);
             castles[side.ordinal()] = new Castle(nextId++, side, (int) config.setting("castle_hp"));
         }
     }
@@ -87,6 +95,10 @@ public final class MatchState {
         return side(side).gold();
     }
 
+    public int streak(Side side) {
+        return minigames[side.ordinal()].streak();
+    }
+
     public int queueSize(Side side) {
         return side(side).queue().size();
     }
@@ -101,6 +113,15 @@ public final class MatchState {
 
     public boolean isPowerActive(Side side, PowerType type) {
         return side(side).isActive(type);
+    }
+
+    /** Milliseconds left on each running power (Streak Shield, Rally, ...). */
+    public Map<PowerType, Long> activePowers(Side side) {
+        return side(side).activePowers();
+    }
+
+    public long goldenHourLeftMs(Side side) {
+        return side(side).goldenHourLeftMs();
     }
 
     public boolean meteorInFlight() {
@@ -141,6 +162,37 @@ public final class MatchState {
         return Actions.usePower(this, side, type);
     }
 
+    public ActionResult submitSequence(Side side, long id, String typed, long receivedNanos) {
+        return minigames[side.ordinal()].submit(this, id, typed, receivedNanos);
+    }
+
+    public ActionResult claimItem(Side side, long id) {
+        return Actions.claimItem(this, side, id);
+    }
+
+    public ActionResult surrender(Side side) {
+        return Actions.surrender(this, side);
+    }
+
+    // ---- match clock and outbox, used by Match ----
+
+    /** The server's wall clock at the start of a tick. Sequence timing is measured against it. */
+    public void observeWallClock(long nanos) {
+        wallNanos = nanos;
+    }
+
+    /** Called once when the countdown ends. Each side gets its first sequence. */
+    public void startMinigames() {
+        for (SequenceService minigame : minigames) {
+            minigame.begin(this);
+        }
+    }
+
+    /** Hands over every queued notice and clears the queue. */
+    public List<Notice> drainNotices() {
+        return outbox.drain();
+    }
+
     // ---- internal state changes, used by the rule classes in this package ----
 
     SideState side(Side side) {
@@ -153,6 +205,22 @@ public final class MatchState {
 
     long nextId() {
         return nextId++;
+    }
+
+    long wallNanos() {
+        return wallNanos;
+    }
+
+    void tell(Side to, Message message) {
+        outbox.tell(to, message);
+    }
+
+    void tellBoth(Message message) {
+        outbox.tellBoth(message);
+    }
+
+    ClaimableItems items() {
+        return items;
     }
 
     /** Creates a troop at x. Used by spawning, barracks, drops, and tests. */

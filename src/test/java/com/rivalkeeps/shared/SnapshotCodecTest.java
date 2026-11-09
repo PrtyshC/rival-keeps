@@ -21,12 +21,12 @@ class SnapshotCodecTest {
                 Map.of(PowerType.RALLY, 12000L, PowerType.VOLLEY, 0L),
                 Map.of(UpgradeType.FARMS, 2, UpgradeType.MASONRY, 1),
                 Map.of(UpgradeType.BLACKSMITH, 3),
-                4, 2);
+                4, 2, Map.of(PowerType.STREAK_SHIELD, 12000L), 9000L);
     }
 
     private static Snapshot emptySnapshot() {
         return new Snapshot(0, 0, false, 0, 0, 3000, 3000, 3000, 3000,
-                List.of(), Map.of(), Map.of(), Map.of(), 0, 0);
+                List.of(), Map.of(), Map.of(), Map.of(), 0, 0, Map.of(), 0L);
     }
 
     @Test
@@ -54,7 +54,7 @@ class SnapshotCodecTest {
         String line = MessageCodec.encode(SnapshotCodec.toMessage(fullSnapshot()));
         assertEquals("STATE|120|6000|1|1240|7|2800,3000|3000,3000"
                 + "|4,T,KNIGHT,A,320,300,360,WALK;9,W,ARROW_TOWER,B,750,450,450,IDLE"
-                + "|RALLY:12000,VOLLEY:0|FARMS:2,MASONRY:1|BLACKSMITH:3|4|2", line);
+                + "|RALLY:12000,VOLLEY:0|FARMS:2,MASONRY:1|BLACKSMITH:3|4|2|STREAK_SHIELD:12000|9000", line);
     }
 
     @Test

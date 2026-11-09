@@ -1,5 +1,7 @@
 package com.rivalkeeps.server.sim;
 
+import com.rivalkeeps.shared.Message;
+import com.rivalkeeps.shared.MessageType;
 import com.rivalkeeps.shared.PowerType;
 import com.rivalkeeps.shared.Side;
 
@@ -11,6 +13,8 @@ final class MeteorPower implements Power {
 
     @Override
     public void activate(MatchState s, Side side) {
-        s.startMeteor(side, (long) s.config().powers().get(PowerType.METEOR).durationMs());
+        long fallMs = (long) s.config().powers().get(PowerType.METEOR).durationMs();
+        s.startMeteor(side, fallMs);
+        s.tellBoth(Message.of(MessageType.EVENT, "METEOR_START", side.opponent().name(), Long.toString(fallMs)));
     }
 }

@@ -122,6 +122,22 @@ final class Actions {
         return ActionResult.OK;
     }
 
+    static ActionResult claimItem(MatchState s, Side side, long id) {
+        if (s.isEnded()) {
+            return ActionResult.MATCH_OVER;
+        }
+        return s.items().claim(s, side, id);
+    }
+
+    /** Surrender ends the match at once. The other side wins. */
+    static ActionResult surrender(MatchState s, Side side) {
+        if (s.isEnded()) {
+            return ActionResult.MATCH_OVER;
+        }
+        s.endMatch(side.opponent(), EndReason.SURRENDER);
+        return ActionResult.OK;
+    }
+
     private static Tower towerAt(MatchState s, Side side, int slot) {
         for (Tower t : s.towers()) {
             if (t.side() == side && t.slot() == slot) {

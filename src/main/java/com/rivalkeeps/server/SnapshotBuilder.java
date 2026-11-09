@@ -51,7 +51,7 @@ final class SnapshotBuilder {
                 state.elapsedMs(),
                 state.isOvertime(),
                 state.gold(me),
-                0,
+                state.streak(me),
                 state.castle(Side.A).hp(), state.castle(Side.A).maxHp(),
                 state.castle(Side.B).hp(), state.castle(Side.B).maxHp(),
                 entities,
@@ -59,7 +59,9 @@ final class SnapshotBuilder {
                 upgrades(state, Side.A),
                 upgrades(state, Side.B),
                 state.queueSize(Side.A),
-                state.queueSize(Side.B));
+                state.queueSize(Side.B),
+                state.activePowers(me),
+                state.goldenHourLeftMs(me));
     }
 
     /** The x of every troop now, so the next tick can tell which ones moved. */

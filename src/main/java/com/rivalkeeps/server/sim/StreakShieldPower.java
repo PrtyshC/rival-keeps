@@ -4,8 +4,8 @@ import com.rivalkeeps.shared.PowerType;
 import com.rivalkeeps.shared.Side;
 
 /**
- * Streak Shield: a wrong key does not break your streak. The minigame code that checks this arrives in
- * Phase 5. This class only starts the timer.
+ * Streak Shield: a wrong key does not break your streak. SequenceService reads the timer when an answer
+ * is wrong. This class only starts the timer.
  */
 final class StreakShieldPower implements Power {
 

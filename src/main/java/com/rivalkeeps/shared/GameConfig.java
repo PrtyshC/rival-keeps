@@ -12,9 +12,6 @@ import java.util.Map;
  * Phase 1 builds them in code through defaults(). Phase 7 replaces defaults() with values loaded from
  * the database seed (section 9), so tuning becomes a data change.
  *
- * Not in here yet: the claimable item timings (chest, relic and crate lifetimes, Golden Hour length)
- * and the Sabotage Crate effect. Phase 5 adds them with the click-to-claim code.
- *
  * Scalar settings live in a map keyed by name. A missing key throws, so a typo cannot silently become zero.
  * The drop table must cover every roll from 1 to 100 exactly once; the constructor checks this.
  */
@@ -123,7 +120,7 @@ public record GameConfig(
     private static Map<String, Double> settingDefaults() {
         Map<String, Double> s = new HashMap<>();
         s.put("castle_hp", 3000.0);
-        s.put("start_gold", 500.0); // temporary: until the minigame gives gold in Phase 5
+        s.put("start_gold", 0.0); // players start with nothing; the minigame is the first income
         s.put("tick_ms", 50.0);
         s.put("countdown_ms", 3000.0);
         s.put("overtime_start_ms", 360000.0);
@@ -158,6 +155,11 @@ public record GameConfig(
         s.put("slow_percent", 50.0);
         s.put("poison_duration_ms", 4000.0);
         s.put("poison_damage_per_second", 6.0);
+        s.put("item_lifetime_ms", 10000.0);
+        s.put("chest_gold", 150.0);
+        s.put("golden_hour_ms", 15000.0);
+        s.put("golden_hour_multiplier", 2.0);
+        s.put("sabotage_percent", 25.0);
         return s;
     }
 }

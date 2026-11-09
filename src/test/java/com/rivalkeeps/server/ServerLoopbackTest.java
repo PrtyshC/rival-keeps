@@ -99,7 +99,12 @@ class ServerLoopbackTest {
 
     @BeforeEach
     void startServer() throws Exception {
-        server = new Server(0, GameConfig.defaults());
+        // Real matches start at 0 gold. The purchase test needs some money to spend.
+        GameConfig defaults = GameConfig.defaults();
+        var settings = new java.util.HashMap<>(defaults.settings());
+        settings.put("start_gold", 500.0);
+        server = new Server(0, new GameConfig(defaults.troops(), defaults.towers(), defaults.upgrades(),
+                defaults.powers(), settings, defaults.drops()));
         server.start();
     }
 
@@ -132,6 +137,29 @@ class ServerLoopbackTest {
             assertTrue(seenByA.myGold() < seenByB.myGold(), "buying costs the buyer gold");
             assertEquals(GameConfig.defaults().troops().get(com.rivalkeeps.shared.TroopType.MILITIA).cost(),
                     (long) seenByB.myGold() - seenByA.myGold());
+        }
+    }
+
+    @Test
+    void aSequenceAnsweredOverTheWirePaysTheTyper() throws Exception {
+        try (RawClient a = new RawClient(server.port()); RawClient b = new RawClient(server.port())) {
+            a.send(Message.of(MessageType.HELLO, Integer.toString(Protocol.VERSION)));
+            b.send(Message.of(MessageType.HELLO, Integer.toString(Protocol.VERSION)));
+            a.expect(MessageType.WELCOME);
+            String matchId = a.expect(MessageType.MATCH_START).fields().get(0);
+            b.expect(MessageType.MATCH_START);
+            a.send(Message.of(MessageType.READY, matchId));
+            b.send(Message.of(MessageType.READY, matchId));
+
+            Message sequence = a.expect(MessageType.SEQ_NEW);
+            // A human needs well over 60 ms per key. The server times the answer on its own clock.
+            Thread.sleep(600);
+            a.send(Message.of(MessageType.SEQ_SUBMIT, sequence.fields().get(0), sequence.fields().get(1)));
+            Message result = a.expect(MessageType.SEQ_RESULT);
+            assertEquals("1", result.fields().get(0), "a right answer is ok");
+            assertEquals("1", result.fields().get(1), "the streak goes up to 1");
+            assertEquals(Integer.toString(5 * sequence.fields().get(1).length()), result.fields().get(2),
+                    "base 5 x length, at multiplier 1.0");
         }
     }
 
