@@ -1,27 +1,30 @@
 package com.rivalkeeps.shared;
 
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * The balance numbers from spec section 3, as typed records and a settings map.
+ * The balance numbers from spec section 3, as typed records, a drop table, and a settings map.
  *
  * Phase 1 builds them in code through defaults(). Phase 7 replaces defaults() with values loaded from
  * the database seed (section 9), so tuning becomes a data change.
  *
- * Not in here yet: the drop table (3.6), and the drop rewards and timings (Lucky Chest 150, Gold Vein 100,
- * Coin Pouch 25, relic and crate durations, Golden Hour length). They arrive with the drop code in Phase 5.
+ * Not in here yet: the claimable item timings (chest, relic and crate lifetimes, Golden Hour length)
+ * and the Sabotage Crate effect. Phase 5 adds them with the click-to-claim code.
  *
  * Scalar settings live in a map keyed by name. A missing key throws, so a typo cannot silently become zero.
+ * The drop table must cover every roll from 1 to 100 exactly once; the constructor checks this.
  */
 public record GameConfig(
         Map<TroopType, TroopDef> troops,
         Map<TowerType, TowerDef> towers,
         Map<UpgradeType, UpgradeDef> upgrades,
         Map<PowerType, PowerDef> powers,
-        Map<String, Double> settings) {
+        Map<String, Double> settings,
+        List<DropEntry> drops) {
 
     public GameConfig {
         troops = Map.copyOf(troops);
@@ -29,6 +32,8 @@ public record GameConfig(
         upgrades = Map.copyOf(upgrades);
         powers = Map.copyOf(powers);
         settings = Map.copyOf(settings);
+        drops = List.copyOf(drops);
+        checkDropCoverage(drops);
     }
 
     public double setting(String key) {
@@ -41,7 +46,17 @@ public record GameConfig(
 
     /** Temporary: the section 3 numbers. Replaced by database values in Phase 7. */
     public static GameConfig defaults() {
-        return new GameConfig(troopDefaults(), towerDefaults(), upgradeDefaults(), powerDefaults(), settingDefaults());
+        return new GameConfig(troopDefaults(), towerDefaults(), upgradeDefaults(), powerDefaults(),
+                settingDefaults(), dropDefaults());
+    }
+
+    private static void checkDropCoverage(List<DropEntry> drops) {
+        int next = 1;
+        for (DropEntry d : drops.stream().sorted(Comparator.comparingInt(DropEntry::rollMin)).toList()) {
+            DefChecks.require(d.rollMin() == next, "drop table has a gap or overlap at roll " + next);
+            next = d.rollMax() + 1;
+        }
+        DefChecks.require(next == 101, "drop table must end at roll 100");
     }
 
     private static Map<TroopType, TroopDef> troopDefaults() {
@@ -93,6 +108,18 @@ public record GameConfig(
         return p;
     }
 
+    private static List<DropEntry> dropDefaults() {
+        return List.of(
+                new DropEntry(1, 45, DropKind.NOTHING, 0),
+                new DropEntry(46, 65, DropKind.GOLD, 25),
+                new DropEntry(66, 75, DropKind.GOLD, 100),
+                new DropEntry(76, 82, DropKind.CHEST, 150),
+                new DropEntry(83, 88, DropKind.RELIC, 0),
+                new DropEntry(89, 93, DropKind.MILITIA, 0),
+                new DropEntry(94, 97, DropKind.BOLT, 40),
+                new DropEntry(98, 100, DropKind.CRATE, 0));
+    }
+
     private static Map<String, Double> settingDefaults() {
         Map<String, Double> s = new HashMap<>();
         s.put("castle_hp", 3000.0);
@@ -105,6 +132,7 @@ public record GameConfig(
         s.put("challenge_expiry_ms", 30000.0);
         s.put("troop_cap", 40.0);
         s.put("queue_max", 10.0);
+        s.put("barracks_max_alive", 3.0);
         s.put("match_rating_window", 200.0);
         s.put("rating_window_widen", 50.0);
         s.put("rating_widen_every_ms", 10000.0);
@@ -125,6 +153,10 @@ public record GameConfig(
         s.put("troop_kill_drop_percent", 40.0);
         s.put("tower_kill_drop_chance", 60.0);
         s.put("tower_kill_drop_percent", 50.0);
+        s.put("slow_duration_ms", 3000.0);
+        s.put("slow_percent", 50.0);
+        s.put("poison_duration_ms", 4000.0);
+        s.put("poison_damage_per_second", 6.0);
         return s;
     }
 }

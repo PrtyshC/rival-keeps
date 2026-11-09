@@ -92,6 +92,27 @@ class GameConfigTest {
     }
 
     @Test
+    void dropTableCoversEveryRollOnce() {
+        boolean[] covered = new boolean[101];
+        for (DropEntry d : C.drops()) {
+            for (int r = d.rollMin(); r <= d.rollMax(); r++) {
+                assertFalse(covered[r], "roll " + r + " covered twice");
+                covered[r] = true;
+            }
+        }
+        for (int r = 1; r <= 100; r++) {
+            assertTrue(covered[r], "roll " + r + " not covered");
+        }
+    }
+
+    @Test
+    void rejectsDropTableWithGap() {
+        assertThrows(IllegalArgumentException.class, () -> new GameConfig(
+                C.troops(), C.towers(), C.upgrades(), C.powers(), C.settings(),
+                List.of(new DropEntry(1, 50, DropKind.NOTHING, 0), new DropEntry(60, 100, DropKind.GOLD, 25))));
+    }
+
+    @Test
     void rejectsTroopWithZeroAttackIntervalUnlessItExplodes() {
         assertThrows(IllegalArgumentException.class, () ->
                 new TroopDef(TroopType.MILITIA, "x", 50, 60, 8, 25, 45, 0, 400, false, MovementType.GROUND, false, ""));
