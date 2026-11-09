@@ -166,6 +166,13 @@ public final class MatchState {
         return minigames[side.ordinal()].submit(this, id, typed, receivedNanos);
     }
 
+    /** Called each tick: a sequence whose time is up breaks its side's streak. */
+    public void expireSequences() {
+        for (SequenceService minigame : minigames) {
+            minigame.expireIfDue(this);
+        }
+    }
+
     public ActionResult claimItem(Side side, long id) {
         return Actions.claimItem(this, side, id);
     }

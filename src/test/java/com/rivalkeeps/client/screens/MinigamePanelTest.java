@@ -14,7 +14,7 @@ class MinigamePanelTest {
     @Test
     void typingTheWholeSequenceSendsItOnceAndThenWaits() {
         MinigamePanel box = new MinigamePanel();
-        box.onSequence(5, "UDL");
+        box.onSequence(5, "UDL", 4000, 0);
         assertNull(box.press('U', 0));
         assertNull(box.press('D', 0));
         Message sent = box.press('L', 0);
@@ -27,7 +27,7 @@ class MinigamePanelTest {
     @Test
     void aWrongKeySendsWhatWasTypedPlusThatKey() {
         MinigamePanel box = new MinigamePanel();
-        box.onSequence(9, "UDL");
+        box.onSequence(9, "UDL", 4000, 0);
         box.press('U', 0);
         Message sent = box.press('L', 0);
         assertEquals("9", sent.fields().get(0));
@@ -37,10 +37,10 @@ class MinigamePanelTest {
     @Test
     void aNewSequenceStartsFreshAfterTheResult() {
         MinigamePanel box = new MinigamePanel();
-        box.onSequence(1, "U");
+        box.onSequence(1, "U", 4000, 0);
         box.press('U', 0);
-        box.onResult(true, 1, 15);
-        box.onSequence(2, "DD");
+        box.onResult(true, 1, 15, "OK");
+        box.onSequence(2, "DD", 4000, 0);
         assertNull(box.press('D', 0));
         assertEquals("2", box.press('D', 0).fields().get(0));
         assertEquals(1, box.streak());

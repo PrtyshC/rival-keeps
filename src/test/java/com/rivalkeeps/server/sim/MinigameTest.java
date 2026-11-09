@@ -21,9 +21,9 @@ import com.rivalkeeps.shared.TowerType;
 /** The arrow minigame, the claimable items, surrender and the meteor's notices (spec 3.6 and phase 5). */
 class MinigameTest {
 
-    /** Wall-clock time when each sequence is sent. LATE is ten seconds later, so answers are not too fast. */
+    /** Wall-clock time when each sequence is sent. ANSWER is one second later: inside the time limit, not too fast. */
     private static final long SENT = 1_000_000_000L;
-    private static final long LATE = SENT + 10_000_000_000L;
+    private static final long ANSWER = SENT + 1_000_000_000L;
 
     /** Defaults with a drop table that always lands on one result, so gold is predictable. */
     private static GameConfig withDrop(DropKind kind) {
@@ -47,7 +47,7 @@ class MinigameTest {
     }
 
     private static List<Notice> submitRight(MatchState s, Side side, Message sequence) {
-        return submit(s, side, sequence, sequence.fields().get(1), LATE);
+        return submit(s, side, sequence, sequence.fields().get(1), ANSWER);
     }
 
     /** The last message of a type sent to a side, from a list of notices. */
@@ -99,7 +99,7 @@ class MinigameTest {
         MatchState s = match(withDrop(DropKind.NOTHING), 0);
         List<Notice> afterFirst = submitRight(s, Side.A, last(s.drainNotices(), MessageType.SEQ_NEW, Side.A));
         Message second = last(afterFirst, MessageType.SEQ_NEW, Side.A);
-        Message result = last(submit(s, Side.A, second, "X", LATE), MessageType.SEQ_RESULT, Side.A);
+        Message result = last(submit(s, Side.A, second, "X", ANSWER), MessageType.SEQ_RESULT, Side.A);
         assertEquals("0", result.fields().get(0), "not ok");
         assertEquals("0", result.fields().get(1), "the streak is back to 0");
         assertEquals(15, s.gold(Side.A), "the missed sequence paid nothing");
@@ -134,7 +134,7 @@ class MinigameTest {
         List<Notice> afterFirst = submitRight(s, Side.A, last(s.drainNotices(), MessageType.SEQ_NEW, Side.A));
         s.startTimer(Side.A, PowerType.STREAK_SHIELD);
         Message second = last(afterFirst, MessageType.SEQ_NEW, Side.A);
-        Message result = last(submit(s, Side.A, second, "X", LATE), MessageType.SEQ_RESULT, Side.A);
+        Message result = last(submit(s, Side.A, second, "X", ANSWER), MessageType.SEQ_RESULT, Side.A);
         assertEquals("0", result.fields().get(0), "the sequence still counts as missed");
         assertEquals("1", result.fields().get(1), "but the streak of 1 is kept");
         assertEquals(1, s.streak(Side.A));
@@ -147,7 +147,7 @@ class MinigameTest {
         Message first = last(s.drainNotices(), MessageType.SEQ_NEW, Side.A);
         submitRight(s, Side.A, first);
         assertEquals(ActionResult.STALE_SEQUENCE,
-                s.submitSequence(Side.A, idOf(first), first.fields().get(1), LATE));
+                s.submitSequence(Side.A, idOf(first), first.fields().get(1), ANSWER));
     }
 
     @Test
@@ -192,7 +192,7 @@ class MinigameTest {
         assertTrue(s.isEnded());
         assertEquals(Side.B, s.winner());
         assertEquals(EndReason.SURRENDER, s.endReason());
-        assertEquals(ActionResult.MATCH_OVER, s.submitSequence(Side.B, 1, "U", LATE));
+        assertEquals(ActionResult.MATCH_OVER, s.submitSequence(Side.B, 1, "U", ANSWER));
     }
 
     @Test

@@ -43,19 +43,30 @@ public final class MinigamePanel {
     private long wrongUntilMs;
     private int streak;
     private String result = "";
+    private long limitMs = 1;
+    private long deadlineMs;
 
-    /** A new sequence from the server. Starts fresh, even if the last answer never came back. */
-    public void onSequence(long id, String keys) {
+    /**
+     * A new sequence from the server, with its time limit. The countdown starts when the box receives it. The
+     * server's own clock decides the real deadline; this bar is only a picture of it.
+     */
+    public void onSequence(long id, String keys, long limit, long nowMs) {
         seqId = id;
         arrows = keys;
         typed.setLength(0);
         waiting = false;
+        limitMs = Math.max(1, limit);
+        deadlineMs = nowMs + limitMs;
     }
 
-    /** The server's verdict on the last sequence. */
-    public void onResult(boolean ok, int newStreak, long gold) {
+    /** The server's verdict on the last sequence. reason says why a streak ended: OK, WRONG, FAST or TIMEOUT. */
+    public void onResult(boolean ok, int newStreak, long gold, String reason) {
         streak = newStreak;
-        result = ok ? "+" + gold + " gold" : "Missed. Streak " + newStreak;
+        result = ok ? "+" + gold + " gold" : switch (reason) {
+            case "TIMEOUT" -> "Too slow! Streak broken";
+            case "FAST" -> "Too fast. Streak " + newStreak;
+            default -> "Missed. Streak " + newStreak;
+        };
     }
 
     /**
@@ -97,12 +108,35 @@ public final class MinigamePanel {
         g.setFont(SMALL);
         g.drawString(status(), box.x + 16, box.y + 50);
         drawArrows(g, box, nowMs);
+        drawTimer(g, box, nowMs);
         g.setFont(SMALL);
         g.setColor(GOLD);
         g.drawString(result, box.x + 16, box.y + 186);
         if (s != null) {
             drawBars(g, box, s);
         }
+    }
+
+    /**
+     * The time left before the streak breaks: a bar that empties, turning red in the last third. Hidden while
+     * an answer is out, because the sequence is already settled on the player's side.
+     */
+    private void drawTimer(Graphics2D g, Rectangle box, long nowMs) {
+        if (seqId < 0 || waiting) {
+            return;
+        }
+        long left = Math.max(0, deadlineMs - nowMs);
+        double fraction = Math.min(1.0, left / (double) limitMs);
+        int width = box.width - 32;
+        int x = box.x + 16;
+        int y = box.y + 156;
+        g.setFont(SMALL);
+        g.setColor(fraction < 1.0 / 3 ? WRONG : TEXT);
+        g.drawString("Streak breaks in " + String.format("%.1f", left / 1000.0) + " s", x, y - 4);
+        g.setColor(BAR_BACK);
+        g.fillRect(x, y, width, 10);
+        g.setColor(fraction < 1.0 / 3 ? WRONG : GOLD);
+        g.fillRect(x, y, (int) (width * fraction), 10);
     }
 
     private String status() {

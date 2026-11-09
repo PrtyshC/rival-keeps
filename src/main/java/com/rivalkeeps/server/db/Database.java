@@ -3,7 +3,6 @@ package com.rivalkeeps.server.db;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
@@ -43,19 +42,9 @@ public final class Database {
         return connection;
     }
 
-    /** Creates the tables if missing, and loads the seed only when the settings table is still empty. */
+    /** Creates missing tables, then fills in any seed rows that are not there yet. Safe on every start. */
     public static void initialize(Connection connection) throws SQLException {
         SqlScript.run(connection, SCHEMA);
-        if (isEmpty(connection, "game_settings")) {
-            SqlScript.run(connection, SEED);
-        }
-    }
-
-    private static boolean isEmpty(Connection connection, String table) throws SQLException {
-        try (Statement statement = connection.createStatement();
-             ResultSet rows = statement.executeQuery("SELECT COUNT(*) FROM " + table)) {
-            rows.next();
-            return rows.getLong(1) == 0;
-        }
+        SqlScript.run(connection, SEED);
     }
 }

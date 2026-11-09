@@ -90,3 +90,6 @@ CREATE TABLE IF NOT EXISTS drop_defs (
 CREATE TABLE IF NOT EXISTS game_settings (
   key TEXT PRIMARY KEY, value TEXT NOT NULL
 );
+
+-- drop_defs had no key, so a repeated seed would add duplicate rows. Each roll_min is one row.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_drop_roll_min ON drop_defs (roll_min);

@@ -16,6 +16,7 @@ public enum ActionResult {
     ALREADY_USED,
     MATCH_OVER,
     STALE_SEQUENCE,
+    SEQUENCE_EXPIRED,
     NO_SUCH_ITEM,
     ITEM_EXPIRED
 }

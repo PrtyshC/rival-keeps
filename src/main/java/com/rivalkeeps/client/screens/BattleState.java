@@ -43,10 +43,10 @@ public final class BattleState {
         List<String> f = m.fields();
         switch (m.type()) {
             case COUNTDOWN -> countdownText = f.get(0);
-            case SEQ_NEW -> minigame.onSequence(Long.parseLong(f.get(0)), f.get(1));
+            case SEQ_NEW -> minigame.onSequence(Long.parseLong(f.get(0)), f.get(1), Long.parseLong(f.get(2)), nowMs);
             case SEQ_RESULT -> {
                 long gold = Long.parseLong(f.get(2));
-                minigame.onResult("1".equals(f.get(0)), Integer.parseInt(f.get(1)), gold);
+                minigame.onResult("1".equals(f.get(0)), Integer.parseInt(f.get(1)), gold, f.get(3));
                 minigameGold += gold;
             }
             case ITEM_SPAWN -> items.spawn(Long.parseLong(f.get(0)), DropKind.valueOf(f.get(1)),

@@ -40,6 +40,21 @@ class DatabaseTest {
         assertEquals(3000.0, config.setting("castle_hp"));
     }
 
+    /** An existing file from an older build lacks the newest settings. Starting again adds them, and nothing else. */
+    @Test
+    void anOlderDatabaseGetsNewSettingsWithoutDuplicates() throws Exception {
+        try (Connection c = Database.open(Database.fileUrl(dir.resolve("old.db")))) {
+            Database.initialize(c);
+            try (Statement s = c.createStatement()) {
+                s.executeUpdate("DELETE FROM game_settings WHERE key = 'sequence_min_ms'");
+            }
+            Database.initialize(c);
+            assertEquals(1, count(c, "game_settings WHERE key = 'sequence_min_ms'"));
+            assertEquals(8, count(c, "drop_defs"));
+            assertEquals(8, count(c, "troop_defs"));
+        }
+    }
+
     private static long count(Connection c, String table) throws Exception {
         try (Statement s = c.createStatement();
              ResultSet r = s.executeQuery("SELECT COUNT(*) FROM " + table)) {

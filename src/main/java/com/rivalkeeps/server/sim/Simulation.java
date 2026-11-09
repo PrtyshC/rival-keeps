@@ -19,6 +19,7 @@ public final class Simulation {
             return;
         }
         s.beginTick(dtMs);
+        s.expireSequences();
         s.items().expire(s);
         for (Side side : Side.values()) {
             Economy.payPassiveIncome(s, side, dtMs);
