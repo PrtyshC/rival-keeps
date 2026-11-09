@@ -1,0 +1,9 @@
+target/
+data/*.db
+data/*.db-*
+*.log
+
+# Eclipse
+.project
+.classpath
+.settings/
