@@ -1,13 +1,13 @@
 package com.rivalkeeps.client;
 
-import java.awt.Dimension;
-
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 
+import com.rivalkeeps.client.screens.GamePanel;
+
 /**
- * Entry point for the Swing client. The window is built on the Event Dispatch Thread,
- * because Swing components may only be touched from that thread.
+ * Entry point for the Swing client. The window is built on the Event Dispatch Thread, because Swing
+ * components may only be touched from that thread. Phase 3 opens the local battle view.
  */
 public final class ClientMain {
 
@@ -25,10 +25,13 @@ public final class ClientMain {
     private static void openWindow() {
         JFrame frame = new JFrame(TITLE);
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        frame.getContentPane().setPreferredSize(new Dimension(WIDTH, HEIGHT));
+        GamePanel panel = new GamePanel();
+        frame.setContentPane(panel);
         frame.pack();
+        frame.setResizable(false);
         frame.setLocationRelativeTo(null);
         frame.setVisible(true);
+        panel.start();
         System.out.println("started");
     }
 }
