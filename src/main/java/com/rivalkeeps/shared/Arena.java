@@ -1,7 +1,5 @@
 package com.rivalkeeps.shared;
 
-import com.rivalkeeps.shared.Side;
-
 /**
  * Fixed battlefield geometry (spec 3.2). Side A (blue) is on the left and side B (red) on the right.
  * Every position is in world units from 0 to 1000.

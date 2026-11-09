@@ -139,6 +139,10 @@ public final class GamePanel extends JPanel {
     }
 
     private void showError(Message message) {
+        if (message.fields().get(0).equals("DISCONNECTED")) {
+            endText = "Connection lost";
+            return;
+        }
         String text = message.fields().size() > 1 ? message.fields().get(1) : message.fields().get(0);
         errorText = text;
         errorUntilMs = System.currentTimeMillis() + ERROR_SHOW_MS;

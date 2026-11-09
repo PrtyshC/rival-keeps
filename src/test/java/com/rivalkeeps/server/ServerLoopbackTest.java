@@ -153,6 +153,26 @@ class ServerLoopbackTest {
         }
     }
 
+    @Test
+    void aClientLeavingMidMatchEndsItForTheOther() throws Exception {
+        try (RawClient b = new RawClient(server.port())) {
+            b.send(Message.of(MessageType.HELLO, Integer.toString(Protocol.VERSION)));
+            b.expect(MessageType.WELCOME);
+            try (RawClient a = new RawClient(server.port())) {
+                a.send(Message.of(MessageType.HELLO, Integer.toString(Protocol.VERSION)));
+                String matchId = b.expect(MessageType.MATCH_START).fields().get(0);
+                a.expect(MessageType.MATCH_START);
+                a.send(Message.of(MessageType.READY, matchId));
+                b.send(Message.of(MessageType.READY, matchId));
+                b.waitFor(s -> s.tick() > 0);
+            }
+            // b said HELLO first, so b is side A; when side B leaves, side A wins.
+            Message end = b.expect(MessageType.MATCH_END);
+            assertEquals("A", end.fields().get(0));
+            assertEquals("DISCONNECT", end.fields().get(1));
+        }
+    }
+
     private static boolean hasSideATroop(Snapshot s) {
         return s.entities().stream().anyMatch(e -> e.kind() == EntityKind.TROOP
                 && e.side() == Side.A && e.type().equals("MILITIA"));

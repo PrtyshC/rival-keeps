@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.SplittableRandom;
 
 import com.rivalkeeps.shared.DropEntry;
-import com.rivalkeeps.shared.DropKind;
 import com.rivalkeeps.shared.GameConfig;
 import com.rivalkeeps.shared.Side;
 import com.rivalkeeps.shared.TroopType;
