@@ -7,6 +7,9 @@ import javax.swing.SwingUtilities;
 
 import com.rivalkeeps.client.net.ServerConnection;
 import com.rivalkeeps.client.screens.GamePanel;
+import java.util.logging.Logger;
+
+import com.rivalkeeps.shared.GameLog;
 import com.rivalkeeps.shared.Message;
 import com.rivalkeeps.shared.MessageType;
 import com.rivalkeeps.shared.Protocol;
@@ -18,6 +21,7 @@ import com.rivalkeeps.shared.Protocol;
  */
 public final class ClientMain {
 
+    private static final Logger LOG = Logger.getLogger(ClientMain.class.getName());
     public static final String TITLE = "Rival Keeps";
     public static final int WIDTH = 1280;
     public static final int HEIGHT = 720;
@@ -35,14 +39,17 @@ public final class ClientMain {
                 port = Integer.parseInt(args[i + 1]);
             }
         }
+        GameLog.init("client");
         ServerConnection server = new ServerConnection();
         try {
             server.connect(host, port);
         } catch (IOException e) {
             System.err.println("Could not connect to " + host + ":" + port + " (" + e.getMessage() + ")");
+            LOG.severe("could not connect to " + host + ":" + port + ": " + e.getMessage());
             System.exit(1);
             return;
         }
+        LOG.info("connected to " + host + ":" + port);
         server.send(Message.of(MessageType.HELLO, Integer.toString(Protocol.VERSION)));
         SwingUtilities.invokeLater(() -> openWindow(server));
     }
@@ -57,6 +64,7 @@ public final class ClientMain {
         frame.setLocationRelativeTo(null);
         frame.setVisible(true);
         panel.start();
+        LOG.info("window opened");
         System.out.println("started");
     }
 }

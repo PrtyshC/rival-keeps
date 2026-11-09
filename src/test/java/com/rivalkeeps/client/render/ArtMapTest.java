@@ -24,8 +24,8 @@ class ArtMapTest {
     @Test
     void sideAUsesBlueFolders() {
         ArtMap.UnitArt footman = ArtMap.unit(TroopType.FOOTMAN).orElseThrow();
-        assertEquals("Units/Blue Units/Warrior/Warrior_Run.png", ArtMap.unitPath(Side.A, footman, true));
-        assertEquals("Units/Red Units/Warrior/Warrior_Attack1.png", ArtMap.unitPath(Side.B, footman, false));
+        assertEquals("Units/Blue Units/Lancer/Lancer_Run.png", ArtMap.unitPath(Side.A, footman, true));
+        assertEquals("Units/Red Units/Lancer/Lancer_Right_Attack.png", ArtMap.unitPath(Side.B, footman, false));
     }
 
     @Test

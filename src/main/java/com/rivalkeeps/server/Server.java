@@ -87,6 +87,7 @@ public final class Server implements ClientConnection.Listener {
             route(from, message);
         } catch (IllegalArgumentException e) {
             // Bad enum names and bad numbers both land here, so one bad line cannot crash the reader.
+            LOG.warning("bad " + message.type() + " from a client: " + e.getMessage());
             from.send(Message.of(MessageType.ERROR, "BAD_LINE", "a message from the client could not be read"));
         }
     }
@@ -132,7 +133,10 @@ public final class Server implements ClientConnection.Listener {
             waiting.remove(who);
         }
         Seat seat = who.seat();
-        if (seat != null) {
+        if (seat == null) {
+            LOG.info("a client disconnected before a match");
+        } else {
+            LOG.info("match " + seat.match().id() + ": side " + seat.side() + " disconnected");
             seat.match().abandon(seat.side());
         }
     }
@@ -148,6 +152,7 @@ public final class Server implements ClientConnection.Listener {
                 return;
             }
             waiting.add(from);
+            LOG.info("a client joined the queue (" + waiting.size() + " waiting)");
             if (waiting.size() >= 2) {
                 ClientConnection first = waiting.remove(0);
                 ClientConnection second = waiting.remove(0);

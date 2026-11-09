@@ -3,6 +3,7 @@ package com.rivalkeeps.server;
 import java.io.IOException;
 
 import com.rivalkeeps.shared.GameConfig;
+import com.rivalkeeps.shared.GameLog;
 import com.rivalkeeps.shared.Protocol;
 
 /**
@@ -21,6 +22,7 @@ public final class ServerMain {
                 port = Integer.parseInt(args[i + 1]);
             }
         }
+        GameLog.init("server");
         Server server = new Server(port, GameConfig.defaults());
         server.start();
         System.out.println("started on port " + server.port());

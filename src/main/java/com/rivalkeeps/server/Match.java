@@ -48,6 +48,7 @@ public final class Match {
     private final EnumSet<Side> ready = EnumSet.noneOf(Side.class);
     private final Map<Long, Double> lastX = new HashMap<>();
     private Phase phase = Phase.WAITING_READY;
+    private final List<String> logLines = new ArrayList<>();
     private Side abandonedBy;
     private double countdownLeftMs;
     private long shownSeconds;
@@ -103,22 +104,44 @@ public final class Match {
      */
     public boolean tick() {
         List<Outgoing> out = new ArrayList<>();
+        List<String> lines;
+        RuntimeException failure = null;
         boolean over;
         lock.lock();
         try {
             state.observeWallClock(System.nanoTime());
             over = advance(out);
         } catch (RuntimeException e) {
-            LOG.log(Level.SEVERE, "match " + id + " stopped after an error", e);
+            failure = e;
             phase = Phase.ENDED;
             over = true;
+            // Both players get an end, so a crash shows as a result rather than a frozen screen.
+            broadcast(out, Message.of(MessageType.MATCH_END, "DRAW", "ERROR", "0"));
         } finally {
+            lines = takeLog();
             lock.unlock();
+        }
+        // File and console writes happen here, after the lock is released.
+        lines.forEach(LOG::info);
+        if (failure != null) {
+            LOG.log(Level.SEVERE, "match " + id + " stopped after an error; both players were told", failure);
         }
         for (Outgoing o : out) {
             sinks.get(o.to()).send(o.message());
         }
         return over;
+    }
+
+    /** Caller holds the lock. Keeps a line to write once the lock is released. */
+    private void log(String line) {
+        logLines.add(line);
+    }
+
+    /** Caller holds the lock. Hands over the waiting log lines and clears them. */
+    private List<String> takeLog() {
+        List<String> out = new ArrayList<>(logLines);
+        logLines.clear();
+        return out;
     }
 
     /** Caller holds the lock. Fills out with the messages to send and returns true when the match is over. */
@@ -150,6 +173,7 @@ public final class Match {
     }
 
     private void startCountdown(List<Outgoing> out) {
+        log("match " + id + ": both players ready, countdown started");
         phase = Phase.COUNTDOWN;
         shownSeconds = seconds(countdownLeftMs);
         broadcast(out, Message.of(MessageType.COUNTDOWN, Long.toString(shownSeconds)));
@@ -159,6 +183,7 @@ public final class Match {
         countdownLeftMs -= tickMs;
         if (countdownLeftMs <= 0) {
             phase = Phase.RUNNING;
+            log("match " + id + ": running");
             state.startMinigames();
             return;
         }
@@ -172,6 +197,8 @@ public final class Match {
     private boolean runOneTick(List<Outgoing> out) {
         for (Submitted request = requests.poll(); request != null; request = requests.poll()) {
             ActionResult result = request.action().applyTo(state, request.side());
+            log("match " + id + " " + request.side() + " " + request.action() + " -> " + result
+                    + " at " + state.elapsedMs() + " ms");
             if (result != ActionResult.OK) {
                 out.add(new Outgoing(request.side(), Message.of(MessageType.ERROR, result.name(), describe(result))));
             }
@@ -188,6 +215,8 @@ public final class Match {
         if (state.isEnded()) {
             phase = Phase.ENDED;
             String winner = state.winner() == null ? "DRAW" : state.winner().name();
+            log("match " + id + " ended: winner " + winner + ", reason " + state.endReason()
+                    + ", match time " + state.elapsedMs() + " ms, ticks " + state.tick());
             broadcast(out, Message.of(MessageType.MATCH_END, winner, state.endReason().name(), "0"));
             return true;
         }
@@ -197,6 +226,7 @@ public final class Match {
     private void endAbandoned(List<Outgoing> out) {
         phase = Phase.ENDED;
         Side remaining = abandonedBy.opponent();
+        log("match " + id + " ended: side " + abandonedBy + " left, " + remaining + " wins");
         out.add(new Outgoing(remaining, Message.of(MessageType.MATCH_END, remaining.name(), "DISCONNECT", "0")));
     }
 

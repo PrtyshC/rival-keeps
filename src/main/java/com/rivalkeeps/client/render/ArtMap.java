@@ -34,9 +34,9 @@ public final class ArtMap {
         return switch (type) {
             case MILITIA -> Optional.of(new UnitArt("Pawn", "Pawn_Run.png", "Pawn_Interact Knife.png", 10));
             case SCOUT -> Optional.of(new UnitArt("Pawn", "Pawn_Run.png", "Pawn_Interact Knife.png", 15));
-            case FOOTMAN -> Optional.of(new UnitArt("Warrior", "Warrior_Run.png", "Warrior_Attack1.png", 10));
+            case FOOTMAN -> Optional.of(new UnitArt("Lancer", "Lancer_Run.png", "Lancer_Right_Attack.png", 10));
             case ARCHER, GRIFFIN -> Optional.of(new UnitArt("Archer", "Archer_Run.png", "Archer_Shoot.png", 10));
-            case KNIGHT -> Optional.of(new UnitArt("Lancer", "Lancer_Run.png", "Lancer_Right_Attack.png", 10));
+            case KNIGHT -> Optional.of(new UnitArt("Warrior", "Warrior_Run.png", "Warrior_Attack1.png", 10));
             case SAPPER -> Optional.of(new UnitArt("Pawn", "Pawn_Run.png", "Pawn_Interact Axe.png", 10));
             case RAM -> Optional.empty();
         };

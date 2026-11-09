@@ -11,3 +11,6 @@ data/*.db-*
 # Tiny Swords Free Pack: not CC0, must not be pushed (plan 4.1)
 assets/third_party/tiny_swords/
 Tiny Swords (Free Pack).zip
+
+# Playtest logs, one file per run
+logs/

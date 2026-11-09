@@ -10,6 +10,8 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 
+import java.util.logging.Logger;
+
 import javax.swing.AbstractAction;
 import javax.swing.JComponent;
 import javax.swing.JOptionPane;
@@ -47,6 +49,8 @@ import com.rivalkeeps.shared.TroopType;
  * runs on the EDT.
  */
 public final class GamePanel extends JPanel {
+
+    private static final Logger LOG = Logger.getLogger(GamePanel.class.getName());
 
     private static final long FRAME_MS = 16;
     private static final long ERROR_SHOW_MS = 2000;
@@ -120,12 +124,17 @@ public final class GamePanel extends JPanel {
                     server.send(Message.of(MessageType.READY, Long.toString(matchId)));
                 }
                 case ERROR -> showError(message);
+                case MATCH_END -> {
+                    LOG.info("match over: " + String.join(" ", message.fields()));
+                    battle.handle(message, mySide, now);
+                }
                 default -> battle.handle(message, mySide, now);
             }
         }
     }
 
     private void showError(Message message) {
+        LOG.warning("server error: " + String.join(" ", message.fields()));
         if (message.fields().get(0).equals("DISCONNECTED")) {
             battle.connectionLost();
             return;

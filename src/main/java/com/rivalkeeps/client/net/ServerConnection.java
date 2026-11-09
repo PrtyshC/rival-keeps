@@ -11,6 +11,7 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.logging.Logger;
 
 import com.rivalkeeps.shared.Message;
 import com.rivalkeeps.shared.MessageCodec;
@@ -25,6 +26,8 @@ import com.rivalkeeps.shared.SnapshotCodec;
  * The Swing thread only polls these, so it never waits on the network.
  */
 public final class ServerConnection {
+
+    private static final Logger LOG = Logger.getLogger(ServerConnection.class.getName());
 
     /** A snapshot and the moment it arrived, so the screen can interpolate between two of them. */
     public record Received(Snapshot snapshot, long arrivedNanos) {
@@ -72,6 +75,7 @@ public final class ServerConnection {
                 handle(line);
             }
         } catch (IOException e) {
+            LOG.warning("lost the connection to the server: " + e.getMessage());
             events.add(Message.of(MessageType.ERROR, "DISCONNECTED", "lost the connection to the server"));
         } finally {
             open = false;
@@ -87,6 +91,7 @@ public final class ServerConnection {
                 events.add(message);
             }
         } catch (ProtocolException e) {
+            LOG.warning("bad line from the server (" + e.getMessage() + "): " + line);
             events.add(Message.of(MessageType.ERROR, "BAD_LINE", "a message from the server could not be read"));
         }
     }

@@ -82,10 +82,11 @@ public final class TroopPainter {
         }
         Optional<BufferedImage> frame = unitFrame(type, entity.side(), walking, now);
         if (frame.isPresent()) {
-            SpriteDraw.drawCentered(g, frame.get(), cx, baseY, UNIT_SCALE, entity.side() == Side.B);
+            // Wings go behind the body, at shoulder height, so the rider sits on them.
             if (flying) {
-                drawWings(g, cx, baseY, Palette.of(entity.side()), walking, now);
+                drawWings(g, cx, baseY - SHOULDER_SPRITE, Palette.of(entity.side()), walking, now);
             }
+            SpriteDraw.drawCentered(g, frame.get(), cx, baseY, UNIT_SCALE, entity.side() == Side.B);
         } else {
             drawShapes(g, def, entity.side(), cx, baseY, walking, now);
         }
@@ -105,8 +106,8 @@ public final class TroopPainter {
             drawWagon(g, cx, baseY, color);
         } else if (def.movement() == MovementType.AIR) {
             g.setColor(color);
+            drawWings(g, cx, baseY - SHOULDER_SHAPE, color, walking, now);
             g.fillOval(cx - 6, baseY - 8, 12, 9);
-            drawWings(g, cx, baseY, color, walking, now);
         } else {
             drawFootUnit(g, cx, baseY, color, def.armored());
         }
@@ -132,13 +133,19 @@ public final class TroopPainter {
         g.fillOval(cx + 3, baseY - 4, 7, 7);
     }
 
-    private static void drawWings(Graphics2D g, int cx, int baseY, Color color, boolean walking, long now) {
+    /** Where a flyer's wings join its body: above the feet, at shoulder height, for each art style. */
+    private static final int SHOULDER_SPRITE = 66;
+    private static final int SHOULDER_SHAPE = 14;
+
+    /** A pair of wings rooted at the shoulder line, one each side, lifting on the flap. */
+    private static void drawWings(Graphics2D g, int cx, int shoulderY, Color color, boolean walking, long now) {
         int flap = walking ? Animator.frameIndex(now, 6, 2) : 0;
         g.setColor(color.brighter());
-        g.fill(new Polygon(new int[] {cx - 2, cx - 12, cx - 4},
-                new int[] {baseY - 6, baseY - 14 - flap * 4, baseY - 2}, 3));
-        g.fill(new Polygon(new int[] {cx + 2, cx + 12, cx + 4},
-                new int[] {baseY - 6, baseY - 14 - flap * 4, baseY - 2}, 3));
+        for (int side = -1; side <= 1; side += 2) {
+            g.fill(new Polygon(
+                    new int[] {cx + side * 4, cx + side * 30, cx + side * 22},
+                    new int[] {shoulderY + 2, shoulderY - 12 - flap * 4, shoulderY + 8}, 3));
+        }
     }
 
     private static void drawWeapon(Graphics2D g, int cx, int baseY, int dir, Color color,
