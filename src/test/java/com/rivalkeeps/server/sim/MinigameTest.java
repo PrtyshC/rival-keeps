@@ -1,5 +1,7 @@
 package com.rivalkeeps.server.sim;
 
+import com.rivalkeeps.server.db.SeedConfig;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -25,7 +27,7 @@ class MinigameTest {
 
     /** Defaults with a drop table that always lands on one result, so gold is predictable. */
     private static GameConfig withDrop(DropKind kind) {
-        GameConfig d = GameConfig.defaults();
+        GameConfig d = SeedConfig.get();
         return new GameConfig(d.troops(), d.towers(), d.upgrades(), d.powers(), d.settings(),
                 List.of(new DropEntry(1, 100, kind, 0)));
     }

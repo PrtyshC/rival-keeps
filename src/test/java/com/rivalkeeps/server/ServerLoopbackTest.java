@@ -1,5 +1,8 @@
 package com.rivalkeeps.server;
 
+import com.rivalkeeps.server.db.SeedConfig;
+import com.rivalkeeps.server.db.Storage;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -9,11 +12,13 @@ import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.function.Predicate;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import com.rivalkeeps.server.ai.AiLord;
 import com.rivalkeeps.shared.EntityKind;
@@ -33,8 +38,13 @@ import com.rivalkeeps.shared.SnapshotCodec;
 class ServerLoopbackTest {
 
     private static final int TIMEOUT_MS = 15_000;
+    private static final String PASSWORD = "secret-pass";
+
+    @TempDir
+    Path dir;
 
     private Server server;
+    private Storage storage;
 
     /** A bare socket client: reads and writes protocol lines. */
     private static final class RawClient implements AutoCloseable {
@@ -102,19 +112,21 @@ class ServerLoopbackTest {
     @BeforeEach
     void startServer() throws Exception {
         // Real matches start at 0 gold. The purchase test needs some money to spend.
-        GameConfig defaults = GameConfig.defaults();
-        var settings = new java.util.HashMap<>(defaults.settings());
+        storage = Storage.open(dir.resolve("test.db"));
+        GameConfig seeded = storage.config();
+        var settings = new java.util.HashMap<>(seeded.settings());
         settings.put("start_gold", 500.0);
         // A lone player waits 1 s, not 15 s, for the AI, so the test stays quick.
         settings.put("ai_wait_ms", 1000.0);
-        server = new Server(0, new GameConfig(defaults.troops(), defaults.towers(), defaults.upgrades(),
-                defaults.powers(), settings, defaults.drops()));
+        server = new Server(0, new GameConfig(seeded.troops(), seeded.towers(), seeded.upgrades(),
+                seeded.powers(), settings, seeded.drops()), storage);
         server.start();
     }
 
     @AfterEach
-    void stopServer() {
+    void stopServer() throws Exception {
         server.stop();
+        storage.close();
     }
 
     @Test
@@ -138,7 +150,7 @@ class ServerLoopbackTest {
             Snapshot seenByB = b.waitFor(s -> hasSideATroop(s));
 
             assertTrue(seenByA.myGold() < seenByB.myGold(), "buying costs the buyer gold");
-            assertEquals(GameConfig.defaults().troops().get(com.rivalkeeps.shared.TroopType.MILITIA).cost(),
+            assertEquals(SeedConfig.get().troops().get(com.rivalkeeps.shared.TroopType.MILITIA).cost(),
                     (long) seenByB.myGold() - seenByA.myGold());
         }
     }
@@ -235,12 +247,52 @@ class ServerLoopbackTest {
         }
     }
 
-    /** Says HELLO, then logs in with a guest name. */
+    @Test
+    void aFinishedMatchMovesRatingsAndSavesThem() throws Exception {
+        try (RawClient a = new RawClient(server.port()); RawClient b = new RawClient(server.port())) {
+            login(a, "alpha");
+            login(b, "bravo");
+            String matchId = startMatch(a, b)[0].fields().get(0);
+            a.send(Message.of(MessageType.READY, matchId));
+            b.send(Message.of(MessageType.READY, matchId));
+            a.waitFor(s -> s.tick() > 0);
+
+            a.send(Message.of(MessageType.SURRENDER));
+            Message endA = a.expect(MessageType.MATCH_END);
+            Message endB = b.expect(MessageType.MATCH_END);
+            // Both start at 1000, so the winner gains 16 and the loser loses 16.
+            assertEquals("B", endA.fields().get(0));
+            assertEquals("-16", endA.fields().get(2));
+            assertEquals("16", endB.fields().get(2));
+
+            // The save runs in the background; wait until the database holds the new rating.
+            long deadline = System.currentTimeMillis() + TIMEOUT_MS;
+            int saved = 0;
+            while (saved != 1016 && System.currentTimeMillis() < deadline) {
+                Thread.sleep(50);
+                saved = storage.auth().login("bravo", PASSWORD).user().rating();
+            }
+            assertEquals(1016, saved);
+        }
+    }
+
+    @Test
+    void logoutReturnsToTheLoginCardAndTheAccountCanLogInAgain() throws Exception {
+        try (RawClient a = new RawClient(server.port())) {
+            login(a, "alpha");
+            a.send(Message.of(MessageType.LOGOUT));
+            a.expect(MessageType.LOGGED_OUT);
+            a.send(Message.of(MessageType.LOGIN, "alpha", MessageCodec.encodeText(PASSWORD)));
+            assertEquals("alpha", a.expect(MessageType.AUTH_OK).fields().get(1));
+        }
+    }
+
+    /** Says HELLO, then registers a new account and is logged in as it. */
     private static void login(RawClient client, String name) throws Exception {
         client.send(Message.of(MessageType.HELLO, Integer.toString(Protocol.VERSION)));
         client.expect(MessageType.WELCOME);
-        client.send(Message.of(MessageType.GUEST_LOGIN, name));
-        assertEquals(name, client.expect(MessageType.AUTH_OK).fields().get(0));
+        client.send(Message.of(MessageType.REGISTER, name, MessageCodec.encodeText(PASSWORD)));
+        assertEquals(name, client.expect(MessageType.AUTH_OK).fields().get(1));
         client.name = name;
     }
 

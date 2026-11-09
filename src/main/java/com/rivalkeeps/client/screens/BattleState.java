@@ -131,8 +131,17 @@ public final class BattleState {
         endHeadline = headline;
         endLines = List.of(headline,
                 "Ended by: " + f.get(1).toLowerCase().replace('_', ' '),
+                "Rating: " + ratingChangeText(f.get(2)),
                 "Match time: " + Hud.formatClock(elapsedMs),
                 "Best streak: " + bestStreak,
                 "Minigame gold: " + minigameGold);
+    }
+
+    /** "+16", "-16", or "unchanged" for an AI match, which does not move ratings. */
+    private static String ratingChangeText(String change) {
+        if (change.equals("0")) {
+            return "unchanged";
+        }
+        return change.startsWith("-") ? change : "+" + change;
     }
 }

@@ -1,0 +1,20 @@
+package com.rivalkeeps.server.db;
+
+import java.util.List;
+
+/**
+ * Everything one finished match leaves behind, already in database terms: user ids, not sides. The server
+ * builds it at match end, from the events the match buffered in memory. winner is null for a draw.
+ * rated is false for matches against the AI lord, which are saved but do not move ratings.
+ */
+public record MatchRecord(long playerA, long playerB, Long winner, String endReason, long seed, long durationMs,
+        String startedAt, String endedAt, boolean rated, List<EventRow> events) {
+
+    /** One buffered player action, such as a troop bought or a tower built. */
+    public record EventRow(int tick, long userId, String type, String detail) {
+    }
+
+    public MatchRecord {
+        events = List.copyOf(events);
+    }
+}

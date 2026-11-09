@@ -11,6 +11,7 @@ import com.rivalkeeps.client.screens.GamePanel;
 import com.rivalkeeps.client.screens.LobbyPanel;
 import com.rivalkeeps.client.screens.LoginPanel;
 import com.rivalkeeps.shared.Message;
+import com.rivalkeeps.shared.MessageCodec;
 import com.rivalkeeps.shared.MessageType;
 
 /**
@@ -40,7 +41,17 @@ public final class ScreenRouter extends JPanel {
         this.server = server;
         setLayout(cards);
         setPreferredSize(new Dimension(ClientMain.WIDTH, ClientMain.HEIGHT));
-        login = new LoginPanel(name -> server.send(Message.of(MessageType.GUEST_LOGIN, name)));
+        login = new LoginPanel(new LoginPanel.Actions() {
+            @Override
+            public void logIn(String name, String password) {
+                sendCredentials(MessageType.LOGIN, name, password);
+            }
+
+            @Override
+            public void register(String name, String password) {
+                sendCredentials(MessageType.REGISTER, name, password);
+            }
+        });
         lobby = new LobbyPanel(server);
         add(login, LOGIN);
         add(lobby, LOBBY);
@@ -62,11 +73,17 @@ public final class ScreenRouter extends JPanel {
     private void route(Message message) {
         switch (message.type()) {
             case AUTH_OK -> {
+                // Fields: token, name, rating. The token is kept by the server for a later reconnect (Phase 10).
                 loggedIn = true;
-                lobby.showLoggedIn(message.fields().get(0), Integer.parseInt(message.fields().get(1)));
+                lobby.showLoggedIn(message.fields().get(1), Integer.parseInt(message.fields().get(2)));
                 cards.show(this, LOBBY);
             }
             case AUTH_FAIL -> login.showRefusal(message.fields().get(0));
+            case LOGGED_OUT -> {
+                loggedIn = false;
+                login.reset();
+                cards.show(this, LOGIN);
+            }
             case PLAYERS, CHALLENGE_IN, CHALLENGE_UPDATE, QUEUE_STATUS -> lobby.onMessage(message);
             case MATCH_START -> startMatch(message);
             case MATCH_END -> {
@@ -82,6 +99,11 @@ public final class ScreenRouter extends JPanel {
                 }
             }
         }
+    }
+
+    /** The password is Base64 on the wire, so it cannot break the '|' field separator (spec 7.1). */
+    private void sendCredentials(MessageType type, String name, String password) {
+        server.send(Message.of(type, name, MessageCodec.encodeText(password)));
     }
 
     /** An error belongs to whichever screen is up. A lost connection is shown on the lobby or login screen. */

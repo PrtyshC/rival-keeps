@@ -1,5 +1,7 @@
 package com.rivalkeeps.server;
 
+import com.rivalkeeps.server.db.SeedConfig;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -24,7 +26,7 @@ class MatchConcurrencyTest {
 
     @Test
     void tenMatchesTickAtTheSameTimeWithoutErrors() throws Exception {
-        GameConfig config = GameConfig.defaults();
+        GameConfig config = SeedConfig.get();
         List<Match> matches = new ArrayList<>();
         List<RecordingSink> sinksA = new ArrayList<>();
         for (int i = 0; i < MATCHES; i++) {

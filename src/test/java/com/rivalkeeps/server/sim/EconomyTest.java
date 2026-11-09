@@ -1,5 +1,7 @@
 package com.rivalkeeps.server.sim;
 
+import com.rivalkeeps.server.db.SeedConfig;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -19,7 +21,7 @@ import com.rivalkeeps.shared.UpgradeType;
 /** Income, overtime, the minigame formulas, drops, and seeded replay. */
 class EconomyTest {
 
-    private static final GameConfig CONFIG = GameConfig.defaults();
+    private static final GameConfig CONFIG = SeedConfig.get();
 
     @Test
     void sequenceGoldFollowsPlanExamples() {

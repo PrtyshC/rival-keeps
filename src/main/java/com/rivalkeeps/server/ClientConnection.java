@@ -52,6 +52,11 @@ public final class ClientConnection implements MessageSink {
         return session;
     }
 
+    /** Detaches the player after a logout. The connection stays open, so the client can log in again. */
+    public synchronized void unbindSession() {
+        session = null;
+    }
+
     /** Attaches a logged-in player. Returns false if the connection has already dropped. */
     public synchronized boolean bindSession(Session player) {
         if (dropped) {

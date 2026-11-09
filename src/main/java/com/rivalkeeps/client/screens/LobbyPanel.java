@@ -29,6 +29,7 @@ public final class LobbyPanel extends JPanel {
     private final JList<OnlinePlayer> players = new JList<>(model);
     private final JButton challenge = new JButton("Challenge");
     private final JButton queue = new JButton("Random match");
+    private final JButton logout = new JButton("Log out");
     private final JLabel status = new JLabel(" ");
     private final JPanel banner = new JPanel(new FlowLayout(FlowLayout.CENTER));
     private final JLabel bannerText = new JLabel();
@@ -61,11 +62,13 @@ public final class LobbyPanel extends JPanel {
         JPanel bottom = new JPanel(new FlowLayout(FlowLayout.CENTER));
         bottom.add(challenge);
         bottom.add(queue);
+        bottom.add(logout);
         bottom.add(status);
         add(bottom, BorderLayout.SOUTH);
 
         challenge.addActionListener(e -> challengeSelected());
         queue.addActionListener(e -> toggleQueue());
+        logout.addActionListener(e -> server.send(Message.of(MessageType.LOGOUT)));
         accept.addActionListener(e -> answer(MessageType.CHALLENGE_ACCEPT));
         decline.addActionListener(e -> answer(MessageType.CHALLENGE_DECLINE));
     }

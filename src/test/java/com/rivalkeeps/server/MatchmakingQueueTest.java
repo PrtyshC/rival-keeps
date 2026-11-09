@@ -1,5 +1,7 @@
 package com.rivalkeeps.server;
 
+import com.rivalkeeps.server.db.SeedConfig;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -24,7 +26,7 @@ class MatchmakingQueueTest {
         registry = new SessionRegistry();
         starter = new RecordingStarter();
         clockMs = new long[] {0};
-        queue = new MatchmakingQueue(registry, starter, GameConfig.defaults(), () -> clockMs[0]);
+        queue = new MatchmakingQueue(registry, starter, SeedConfig.get(), () -> clockMs[0]);
     }
 
     private Session player(String name, int rating) {

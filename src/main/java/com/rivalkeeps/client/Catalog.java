@@ -1,5 +1,7 @@
 package com.rivalkeeps.client;
 
+import com.rivalkeeps.server.db.SeedConfig;
+
 import com.rivalkeeps.shared.GameConfig;
 
 /**
@@ -8,7 +10,7 @@ import com.rivalkeeps.shared.GameConfig;
  */
 public final class Catalog {
 
-    public static final GameConfig CONFIG = GameConfig.defaults();
+    public static final GameConfig CONFIG = SeedConfig.get();
 
     private Catalog() {
     }

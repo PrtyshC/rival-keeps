@@ -1,5 +1,7 @@
 package com.rivalkeeps.server;
 
+import com.rivalkeeps.server.db.SeedConfig;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -75,7 +77,7 @@ class MatchTest {
 
     @Test
     void countdownRunsBeforeTheMatchStarts() {
-        Fixture f = new Fixture(GameConfig.defaults());
+        Fixture f = new Fixture(SeedConfig.get());
         f.match.onReady(Side.A);
         f.match.tick();
         assertFalse(f.a.has(MessageType.STATE), "no snapshots before both players are ready");
@@ -91,7 +93,7 @@ class MatchTest {
 
     /** Defaults, but with a starting purse, so a test can buy things. Real matches start at 0 gold. */
     private static GameConfig withStartGold(double gold) {
-        GameConfig defaults = GameConfig.defaults();
+        GameConfig defaults = SeedConfig.get();
         var settings = new java.util.HashMap<>(defaults.settings());
         settings.put("start_gold", gold);
         return new GameConfig(defaults.troops(), defaults.towers(), defaults.upgrades(),
@@ -100,7 +102,7 @@ class MatchTest {
 
     @Test
     void aNewMatchStartsWithNoGold() {
-        Fixture f = new Fixture(GameConfig.defaults());
+        Fixture f = new Fixture(SeedConfig.get());
         f.startAndRun();
         f.match.submit(Side.A, new PlayerAction.BuyTroop(TroopType.MILITIA));
         f.match.tick();
@@ -132,14 +134,14 @@ class MatchTest {
         f.match.tick();
 
         long startGold = 500;
-        long militiaCost = GameConfig.defaults().troops().get(TroopType.MILITIA).cost();
+        long militiaCost = SeedConfig.get().troops().get(TroopType.MILITIA).cost();
         assertEquals(startGold - militiaCost, f.a.lastSnapshot().myGold());
         assertEquals(startGold, f.b.lastSnapshot().myGold());
     }
 
     @Test
     void aRefusedRequestSendsAnErrorOnlyToTheSender() {
-        Fixture f = new Fixture(GameConfig.defaults());
+        Fixture f = new Fixture(SeedConfig.get());
         f.startAndRun();
         f.match.submit(Side.A, new PlayerAction.BuildTower(9, com.rivalkeeps.shared.TowerType.ARROW_TOWER));
         f.match.tick();
@@ -151,7 +153,7 @@ class MatchTest {
 
     @Test
     void requestsBeforeTheStartAreRefused() {
-        Fixture f = new Fixture(GameConfig.defaults());
+        Fixture f = new Fixture(SeedConfig.get());
         f.match.submit(Side.A, new PlayerAction.BuyTroop(TroopType.MILITIA));
         f.match.tick();
         assertTrue(f.a.has(MessageType.ERROR));
@@ -160,7 +162,7 @@ class MatchTest {
 
     @Test
     void castleFallEndsTheMatchAndBothPlayersHearIt() {
-        GameConfig defaults = GameConfig.defaults();
+        GameConfig defaults = SeedConfig.get();
         var settings = new java.util.HashMap<>(defaults.settings());
         settings.put("castle_hp", 20.0);
         settings.put("start_gold", 500.0);
@@ -185,7 +187,7 @@ class MatchTest {
 
     @Test
     void aDisconnectedPlayerLeavesTheOtherWinning() {
-        Fixture f = new Fixture(GameConfig.defaults());
+        Fixture f = new Fixture(SeedConfig.get());
         f.startAndRun();
         f.match.abandon(Side.A);
         assertTrue(f.match.tick());

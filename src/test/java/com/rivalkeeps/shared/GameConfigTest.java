@@ -1,5 +1,7 @@
 package com.rivalkeeps.shared;
 
+import com.rivalkeeps.server.db.SeedConfig;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -16,7 +18,7 @@ import org.junit.jupiter.api.Test;
  */
 class GameConfigTest {
 
-    private static final GameConfig C = GameConfig.defaults();
+    private static final GameConfig C = SeedConfig.get();
 
     @Test
     void defaultsCoverEveryType() {

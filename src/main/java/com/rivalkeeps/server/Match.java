@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.ToIntFunction;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -41,24 +42,52 @@ public final class Match {
     private final long tickMs;
     private final MatchState state;
     private final Map<Side, MessageSink> sinks;
+    private final ToIntFunction<Side> gainFor;
     private final ConcurrentLinkedQueue<Submitted> requests = new ConcurrentLinkedQueue<>();
     private final ReentrantLock lock = new ReentrantLock();
+
+    /** What the match ended with. Read once, by the server, after the last tick. */
+    public record Outcome(Side winner, String endReason, long durationMs, List<MatchEvent> events) {
+    }
 
     // Everything below is guarded by lock.
     private final EnumSet<Side> ready = EnumSet.noneOf(Side.class);
     private final Map<Long, Double> lastX = new HashMap<>();
     private Phase phase = Phase.WAITING_READY;
     private final List<String> logLines = new ArrayList<>();
+    private final List<MatchEvent> events = new ArrayList<>();
     private Side abandonedBy;
+    private Side winnerSide;
+    private String endReason;
     private double countdownLeftMs;
     private long shownSeconds;
 
     public Match(long id, GameConfig config, long seed, MessageSink sideA, MessageSink sideB) {
+        this(id, config, seed, sideA, sideB, side -> 0);
+    }
+
+    /**
+     * gainFor says how many rating points a side gains by winning; the other side loses the same. An unrated
+     * match passes a function that always returns 0. The server works it out from the ratings at match start.
+     */
+    public Match(long id, GameConfig config, long seed, MessageSink sideA, MessageSink sideB,
+            ToIntFunction<Side> gainFor) {
         this.id = id;
         this.tickMs = (long) config.setting("tick_ms");
         this.state = new MatchState(config, seed, (long) config.setting("start_gold"));
         this.sinks = Map.of(Side.A, sideA, Side.B, sideB);
         this.countdownLeftMs = config.setting("countdown_ms");
+        this.gainFor = gainFor;
+    }
+
+    /** The result of a finished match. Call it only after tick has returned true. */
+    public Outcome outcome() {
+        lock.lock();
+        try {
+            return new Outcome(winnerSide, endReason, state.elapsedMs(), List.copyOf(events));
+        } finally {
+            lock.unlock();
+        }
     }
 
     public long id() {
@@ -115,8 +144,9 @@ public final class Match {
             failure = e;
             phase = Phase.ENDED;
             over = true;
+            endReason = "ERROR";
             // Both players get an end, so a crash shows as a result rather than a frozen screen.
-            broadcast(out, Message.of(MessageType.MATCH_END, "DRAW", "ERROR", "0"));
+            sendEnd(out, null, "ERROR");
         } finally {
             lines = takeLog();
             lock.unlock();
@@ -200,7 +230,12 @@ public final class Match {
             log("match " + id + " " + request.side() + " " + request.action() + " -> " + result
                     + " at " + state.elapsedMs() + " ms");
             if (result != ActionResult.OK) {
-                out.add(new Outgoing(request.side(), Message.of(MessageType.ERROR, result.name(), describe(result))));
+                out.add(new Outgoing(request.side(),
+                        Message.of(MessageType.ERROR, result.name(), MatchMessages.describe(result))));
+            }
+            MatchEvent event = MatchEvent.of((int) state.tick(), request.side(), request.action(), result);
+            if (event != null) {
+                events.add(event);
             }
         }
         Simulation.step(state, tickMs);
@@ -214,10 +249,12 @@ public final class Match {
         lastX.putAll(SnapshotBuilder.positions(state));
         if (state.isEnded()) {
             phase = Phase.ENDED;
-            String winner = state.winner() == null ? "DRAW" : state.winner().name();
-            log("match " + id + " ended: winner " + winner + ", reason " + state.endReason()
+            winnerSide = state.winner();
+            endReason = state.endReason().name();
+            String winner = winnerSide == null ? "DRAW" : winnerSide.name();
+            log("match " + id + " ended: winner " + winner + ", reason " + endReason
                     + ", match time " + state.elapsedMs() + " ms, ticks " + state.tick());
-            broadcast(out, Message.of(MessageType.MATCH_END, winner, state.endReason().name(), "0"));
+            sendEnd(out, winnerSide, endReason);
             return true;
         }
         return false;
@@ -226,9 +263,20 @@ public final class Match {
     private void endAbandoned(List<Outgoing> out) {
         phase = Phase.ENDED;
         Side remaining = abandonedBy.opponent();
+        winnerSide = remaining;
+        endReason = "DISCONNECT";
         log("match " + id + " ended: side " + abandonedBy + " left, " + remaining + " wins");
-        out.add(new Outgoing(remaining, Message.of(MessageType.MATCH_END, remaining.name(), "DISCONNECT", "0")));
+        // The player who left has no connection to tell, so only the remaining player gets the result.
+        out.add(new Outgoing(remaining, MatchMessages.end(remaining, remaining, endReason, gainFor)));
     }
+
+    /** Each player gets the same result with their own rating change: +gain for the winner, -gain for the other. */
+    private void sendEnd(List<Outgoing> out, Side winner, String reason) {
+        for (Side side : Side.values()) {
+            out.add(new Outgoing(side, MatchMessages.end(side, winner, reason, gainFor)));
+        }
+    }
+
 
     private void rejectRequestsNotStarted(List<Outgoing> out) {
         for (Submitted request = requests.poll(); request != null; request = requests.poll()) {
@@ -245,10 +293,5 @@ public final class Match {
 
     private static long seconds(double ms) {
         return (long) Math.ceil(ms / 1000.0);
-    }
-
-    /** Plain words for an error code, so the client can show something readable. */
-    private static String describe(ActionResult result) {
-        return result.name().toLowerCase().replace('_', ' ');
     }
 }

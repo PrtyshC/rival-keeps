@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
+import com.rivalkeeps.server.db.UserRow;
 import com.rivalkeeps.shared.Message;
 import com.rivalkeeps.shared.MessageType;
 
@@ -25,8 +26,16 @@ public final class SessionRegistry {
 
     /** Adds the player, or returns null when the name is already online. */
     public Session add(String name, int rating, MessageSink sink) {
-        Session session = new Session(name, rating, sink);
-        return byName.putIfAbsent(name, session) == null ? session : null;
+        return put(new Session(name, rating, sink));
+    }
+
+    /** Adds a logged-in account, or returns null when that name is already online. */
+    public Session add(UserRow user, String token, MessageSink sink) {
+        return put(new Session(user.username(), user.id(), user.rating(), token, sink));
+    }
+
+    private Session put(Session session) {
+        return byName.putIfAbsent(session.name(), session) == null ? session : null;
     }
 
     public void remove(Session session) {

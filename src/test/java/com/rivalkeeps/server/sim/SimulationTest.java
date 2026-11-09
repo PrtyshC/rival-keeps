@@ -1,5 +1,7 @@
 package com.rivalkeeps.server.sim;
 
+import com.rivalkeeps.server.db.SeedConfig;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -21,7 +23,7 @@ class SimulationTest {
     private static final long TICK = 50;
 
     private static MatchState match() {
-        return new MatchState(GameConfig.defaults(), 1, 10_000);
+        return new MatchState(SeedConfig.get(), 1, 10_000);
     }
 
     private static void ticks(MatchState s, int n) {

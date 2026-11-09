@@ -1,5 +1,7 @@
 package com.rivalkeeps.server.sim;
 
+import com.rivalkeeps.server.db.SeedConfig;
+
 import com.rivalkeeps.shared.GameConfig;
 import com.rivalkeeps.shared.PowerType;
 import com.rivalkeeps.shared.Side;
@@ -23,7 +25,7 @@ public final class SimDemo {
     }
 
     public static void main(String[] args) {
-        MatchState s = new MatchState(GameConfig.defaults(), 2026L, 1000);
+        MatchState s = new MatchState(SeedConfig.get(), 2026L, 1000);
         s.buyUpgrade(Side.A, UpgradeType.FARMS);
         s.buyUpgrade(Side.B, UpgradeType.FARMS);
         s.buyTroop(Side.A, TroopType.FOOTMAN);
