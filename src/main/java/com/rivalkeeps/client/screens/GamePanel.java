@@ -73,7 +73,6 @@ public final class GamePanel extends JPanel {
     private ServerConnection.Received lastSeen;
     private Frame frame;
     private Side mySide;
-    private long matchId = -1;
     private String errorText;
     private long errorUntilMs;
 
@@ -99,9 +98,13 @@ public final class GamePanel extends JPanel {
         requestFocusInWindow();
     }
 
+    /** Stops the frame timer. ScreenRouter calls this when the match screen is put away. */
+    public void stop() {
+        frameTimer.stop();
+    }
+
     private void onFrame() {
         long now = System.currentTimeMillis();
-        pollServerMessages(now);
         ServerConnection.Received received = server.latest();
         if (received != null && received != lastSeen) {
             lastSeen = received;
@@ -115,21 +118,20 @@ public final class GamePanel extends JPanel {
         repaint();
     }
 
-    private void pollServerMessages(long now) {
-        for (Message message = server.nextEvent(); message != null; message = server.nextEvent()) {
-            switch (message.type()) {
-                case MATCH_START -> {
-                    matchId = Long.parseLong(message.fields().get(0));
-                    mySide = Side.valueOf(message.fields().get(1));
-                    server.send(Message.of(MessageType.READY, Long.toString(matchId)));
-                }
-                case ERROR -> showError(message);
-                case MATCH_END -> {
-                    LOG.info("match over: " + String.join(" ", message.fields()));
-                    battle.handle(message, mySide, now);
-                }
-                default -> battle.handle(message, mySide, now);
+    /** Handles one battle message from the server. ScreenRouter calls this on the EDT, in arrival order. */
+    public void onMessage(Message message) {
+        long now = System.currentTimeMillis();
+        switch (message.type()) {
+            case MATCH_START -> {
+                mySide = Side.valueOf(message.fields().get(1));
+                server.send(Message.of(MessageType.READY, message.fields().get(0)));
             }
+            case ERROR -> showError(message);
+            case MATCH_END -> {
+                LOG.info("match over: " + String.join(" ", message.fields()));
+                battle.handle(message, mySide, now);
+            }
+            default -> battle.handle(message, mySide, now);
         }
     }
 

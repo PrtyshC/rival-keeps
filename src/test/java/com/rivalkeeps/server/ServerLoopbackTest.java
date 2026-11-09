@@ -15,6 +15,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.rivalkeeps.server.ai.AiLord;
 import com.rivalkeeps.shared.EntityKind;
 import com.rivalkeeps.shared.GameConfig;
 import com.rivalkeeps.shared.Message;
@@ -40,6 +41,7 @@ class ServerLoopbackTest {
         private final Socket socket;
         private final BufferedReader in;
         private final BufferedWriter out;
+        String name;
 
         RawClient(int port) throws Exception {
             socket = new Socket("localhost", port);
@@ -103,6 +105,8 @@ class ServerLoopbackTest {
         GameConfig defaults = GameConfig.defaults();
         var settings = new java.util.HashMap<>(defaults.settings());
         settings.put("start_gold", 500.0);
+        // A lone player waits 1 s, not 15 s, for the AI, so the test stays quick.
+        settings.put("ai_wait_ms", 1000.0);
         server = new Server(0, new GameConfig(defaults.troops(), defaults.towers(), defaults.upgrades(),
                 defaults.powers(), settings, defaults.drops()));
         server.start();
@@ -116,12 +120,11 @@ class ServerLoopbackTest {
     @Test
     void twoClientsPlayAMatchAndSeeEachOthersPurchases() throws Exception {
         try (RawClient a = new RawClient(server.port()); RawClient b = new RawClient(server.port())) {
-            a.send(Message.of(MessageType.HELLO, Integer.toString(Protocol.VERSION)));
-            b.send(Message.of(MessageType.HELLO, Integer.toString(Protocol.VERSION)));
-            assertEquals(MessageType.WELCOME, a.expect(MessageType.WELCOME).type());
-
-            Message startA = a.expect(MessageType.MATCH_START);
-            Message startB = b.expect(MessageType.MATCH_START);
+            login(a, "alpha");
+            login(b, "bravo");
+            Message[] starts = startMatch(a, b);
+            Message startA = starts[0];
+            Message startB = starts[1];
             assertEquals("A", startA.fields().get(1));
             assertEquals("B", startB.fields().get(1));
             String matchId = startA.fields().get(0);
@@ -143,11 +146,9 @@ class ServerLoopbackTest {
     @Test
     void aSequenceAnsweredOverTheWirePaysTheTyper() throws Exception {
         try (RawClient a = new RawClient(server.port()); RawClient b = new RawClient(server.port())) {
-            a.send(Message.of(MessageType.HELLO, Integer.toString(Protocol.VERSION)));
-            b.send(Message.of(MessageType.HELLO, Integer.toString(Protocol.VERSION)));
-            a.expect(MessageType.WELCOME);
-            String matchId = a.expect(MessageType.MATCH_START).fields().get(0);
-            b.expect(MessageType.MATCH_START);
+            login(a, "alpha");
+            login(b, "bravo");
+            String matchId = startMatch(a, b)[0].fields().get(0);
             a.send(Message.of(MessageType.READY, matchId));
             b.send(Message.of(MessageType.READY, matchId));
 
@@ -184,21 +185,75 @@ class ServerLoopbackTest {
     @Test
     void aClientLeavingMidMatchEndsItForTheOther() throws Exception {
         try (RawClient b = new RawClient(server.port())) {
-            b.send(Message.of(MessageType.HELLO, Integer.toString(Protocol.VERSION)));
-            b.expect(MessageType.WELCOME);
+            login(b, "bravo");
             try (RawClient a = new RawClient(server.port())) {
-                a.send(Message.of(MessageType.HELLO, Integer.toString(Protocol.VERSION)));
-                String matchId = b.expect(MessageType.MATCH_START).fields().get(0);
-                a.expect(MessageType.MATCH_START);
+                login(a, "alpha");
+                // b challenges, so b is side A; when side B leaves, side A wins.
+                String matchId = startMatch(b, a)[0].fields().get(0);
                 a.send(Message.of(MessageType.READY, matchId));
                 b.send(Message.of(MessageType.READY, matchId));
                 b.waitFor(s -> s.tick() > 0);
             }
-            // b said HELLO first, so b is side A; when side B leaves, side A wins.
             Message end = b.expect(MessageType.MATCH_END);
             assertEquals("A", end.fields().get(0));
             assertEquals("DISCONNECT", end.fields().get(1));
         }
+    }
+
+    @Test
+    void fourClientsRunTwoMatchesAtTheSameTime() throws Exception {
+        try (RawClient w = new RawClient(server.port()); RawClient x = new RawClient(server.port());
+                RawClient y = new RawClient(server.port()); RawClient z = new RawClient(server.port())) {
+            login(w, "wolves");
+            login(x, "xerxes");
+            login(y, "yonder");
+            login(z, "zephyr");
+            String first = startMatch(w, x)[0].fields().get(0);
+            String second = startMatch(y, z)[0].fields().get(0);
+            assertTrue(!first.equals(second), "two matches get two ids");
+            for (RawClient c : new RawClient[] {w, x, y, z}) {
+                c.send(Message.of(MessageType.READY, c == y || c == z ? second : first));
+            }
+            // Both matches tick: each pair sees its own match's snapshots.
+            w.waitFor(s -> s.tick() > 0);
+            y.waitFor(s -> s.tick() > 0);
+        }
+    }
+
+    @Test
+    void aLonePlayerGetsAnAiOpponentAfterWaiting() throws Exception {
+        try (RawClient a = new RawClient(server.port())) {
+            login(a, "solo");
+            a.send(Message.of(MessageType.QUEUE_JOIN));
+            Message start = a.expect(MessageType.MATCH_START);
+            assertEquals(AiLord.NAME, start.fields().get(2));
+            a.send(Message.of(MessageType.READY, start.fields().get(0)));
+            a.waitFor(s -> s.tick() > 0);
+            // The AI has the same starting gold as a player, so it spends it on troops within a few seconds.
+            a.waitFor(s -> s.entities().stream().anyMatch(e -> e.kind() == EntityKind.TROOP
+                    && e.side() == Side.B));
+        }
+    }
+
+    /** Says HELLO, then logs in with a guest name. */
+    private static void login(RawClient client, String name) throws Exception {
+        client.send(Message.of(MessageType.HELLO, Integer.toString(Protocol.VERSION)));
+        client.expect(MessageType.WELCOME);
+        client.send(Message.of(MessageType.GUEST_LOGIN, name));
+        assertEquals(name, client.expect(MessageType.AUTH_OK).fields().get(0));
+        client.name = name;
+    }
+
+    /** challenger challenges target, target accepts. Returns both MATCH_START messages: [challenger, target]. */
+    private static Message[] startMatch(RawClient challenger, RawClient target) throws Exception {
+        challenger.send(Message.of(MessageType.CHALLENGE, targetName(target)));
+        String challengeId = target.expect(MessageType.CHALLENGE_IN).fields().get(0);
+        target.send(Message.of(MessageType.CHALLENGE_ACCEPT, challengeId));
+        return new Message[] {challenger.expect(MessageType.MATCH_START), target.expect(MessageType.MATCH_START)};
+    }
+
+    private static String targetName(RawClient target) {
+        return target.name;
     }
 
     private static boolean hasSideATroop(Snapshot s) {

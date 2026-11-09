@@ -6,7 +6,6 @@ import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 
 import com.rivalkeeps.client.net.ServerConnection;
-import com.rivalkeeps.client.screens.GamePanel;
 import java.util.logging.Logger;
 
 import com.rivalkeeps.shared.GameLog;
@@ -57,13 +56,13 @@ public final class ClientMain {
     private static void openWindow(ServerConnection server) {
         JFrame frame = new JFrame(TITLE);
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        GamePanel panel = new GamePanel(server);
-        frame.setContentPane(panel);
+        ScreenRouter screens = new ScreenRouter(server);
+        frame.setContentPane(screens);
         frame.pack();
         frame.setResizable(false);
         frame.setLocationRelativeTo(null);
         frame.setVisible(true);
-        panel.start();
+        screens.start();
         LOG.info("window opened");
         System.out.println("started");
     }

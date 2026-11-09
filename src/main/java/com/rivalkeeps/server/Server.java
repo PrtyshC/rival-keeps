@@ -3,12 +3,17 @@ package com.rivalkeeps.server;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import com.rivalkeeps.server.ai.AiLord;
 import com.rivalkeeps.shared.GameConfig;
 import com.rivalkeeps.shared.Message;
 import com.rivalkeeps.shared.MessageType;
@@ -20,21 +25,24 @@ import com.rivalkeeps.shared.TroopType;
 import com.rivalkeeps.shared.UpgradeType;
 
 /**
- * Accepts clients and routes their messages (plan 6.2). Phase 4 pairs the first two clients who say HELLO
- * into one match; the lobby and login come later. The acceptor runs on its own thread, and each client has
- * a reader and a writer thread (see ClientConnection).
+ * Accepts clients and routes their messages (plan 6.2). A client says HELLO, logs in with a guest name, and
+ * then challenges someone or joins the random queue. This class starts matches and ends them: it moves the
+ * players in and out of IN_MATCH. The acceptor runs on its own thread, and each client has a reader and a
+ * writer thread (see ClientConnection).
  */
-public final class Server implements ClientConnection.Listener {
+public final class Server implements ClientConnection.Listener, MatchStarter {
 
     private static final Logger LOG = Logger.getLogger(Server.class.getName());
-    private static final String PLAYER_A_NAME = "Player 1";
-    private static final String PLAYER_B_NAME = "Player 2";
+    private static final long QUEUE_TICK_MS = 1000;
 
     private final int requestedPort;
     private final GameConfig config;
+    private final ServerStats stats = new ServerStats();
     private final MatchManager matches;
-    private final Object lobby = new Object();
-    private final List<ClientConnection> waiting = new ArrayList<>();
+    private final SessionRegistry sessions = new SessionRegistry();
+    private final ChallengeService challenges;
+    private final MatchmakingQueue queue;
+    private final ScheduledExecutorService lobbyTimers;
     private final AtomicLong matchIds = new AtomicLong(1);
     private volatile ServerSocket listenSocket;
     private volatile boolean running;
@@ -42,7 +50,15 @@ public final class Server implements ClientConnection.Listener {
     public Server(int port, GameConfig config) {
         this.requestedPort = port;
         this.config = config;
-        this.matches = new MatchManager(Runtime.getRuntime().availableProcessors());
+        this.matches = new MatchManager(Runtime.getRuntime().availableProcessors(), stats);
+        this.lobbyTimers = Executors.newSingleThreadScheduledExecutor(task -> {
+            Thread thread = new Thread(task, "lobby-timers");
+            thread.setDaemon(true);
+            return thread;
+        });
+        this.challenges = new ChallengeService(sessions, this, lobbyTimers,
+                (long) config.setting("challenge_expiry_ms"));
+        this.queue = new MatchmakingQueue(sessions, this, config, () -> System.nanoTime() / 1_000_000L);
     }
 
     /** Binds the port and starts the acceptor. Port 0 picks any free port (used by the tests). */
@@ -51,6 +67,9 @@ public final class Server implements ClientConnection.Listener {
         running = true;
         Thread acceptor = new Thread(this::acceptLoop, "acceptor");
         acceptor.start();
+        repeat(queue::tick, QUEUE_TICK_MS);
+        repeat(() -> LOG.info(stats.summaryAndReset(matches.activeMatches())),
+                (long) config.setting("stats_log_ms"));
     }
 
     public int port() {
@@ -64,7 +83,19 @@ public final class Server implements ClientConnection.Listener {
         } catch (IOException e) {
             LOG.fine("listen socket close failed: " + e.getMessage());
         }
+        lobbyTimers.shutdownNow();
         matches.shutdown();
+    }
+
+    /** A scheduled task that keeps running. A scheduled task that throws silently stops (plan 8.2), so catch. */
+    private void repeat(Runnable task, long everyMs) {
+        lobbyTimers.scheduleAtFixedRate(() -> {
+            try {
+                task.run();
+            } catch (RuntimeException e) {
+                LOG.log(Level.SEVERE, "lobby task failed; it will run again next period", e);
+            }
+        }, everyMs, everyMs, TimeUnit.MILLISECONDS);
     }
 
     private void acceptLoop() {
@@ -95,7 +126,13 @@ public final class Server implements ClientConnection.Listener {
     private void route(ClientConnection from, Message message) {
         switch (message.type()) {
             case HELLO -> hello(from, message);
-            case READY -> ready(from);
+            case GUEST_LOGIN -> guestLogin(from, message);
+            case CHALLENGE -> withSession(from, s -> challenges.challenge(s, field(message, 0)));
+            case CHALLENGE_ACCEPT -> withSession(from, s -> challenges.accept(s, longField(message, 0)));
+            case CHALLENGE_DECLINE -> withSession(from, s -> challenges.decline(s, longField(message, 0)));
+            case QUEUE_JOIN -> withSession(from, queue::join);
+            case QUEUE_LEAVE -> withSession(from, queue::leave);
+            case READY -> withSession(from, this::ready);
             case BUY_TROOP -> forward(from, new PlayerAction.BuyTroop(TroopType.valueOf(field(message, 0))));
             case BUILD_TOWER -> forward(from, new PlayerAction.BuildTower(intField(message, 0),
                     TowerType.valueOf(field(message, 1))));
@@ -129,16 +166,23 @@ public final class Server implements ClientConnection.Listener {
 
     @Override
     public void onClosed(ClientConnection who) {
-        synchronized (lobby) {
-            waiting.remove(who);
+        Session gone = who.dropSession();
+        if (gone == null) {
+            LOG.fine("a client disconnected before logging in");
+            return;
         }
-        Seat seat = who.seat();
+        gone.disconnected();
+        sessions.remove(gone);
+        challenges.cancelFor(gone);
+        queue.onDisconnect(gone);
+        Seat seat = gone.seat();
         if (seat == null) {
-            LOG.info("a client disconnected before a match");
+            LOG.info(gone.name() + " left the lobby");
         } else {
-            LOG.info("match " + seat.match().id() + ": side " + seat.side() + " disconnected");
+            LOG.info("match " + seat.match().id() + ": " + gone.name() + " disconnected");
             seat.match().abandon(seat.side());
         }
+        sessions.broadcastPlayers();
     }
 
     private void hello(ClientConnection from, Message message) {
@@ -147,37 +191,94 @@ public final class Server implements ClientConnection.Listener {
             return;
         }
         from.send(Message.of(MessageType.WELCOME, Integer.toString(Protocol.VERSION)));
-        synchronized (lobby) {
-            if (from.seat() != null || waiting.contains(from)) {
-                return;
-            }
-            waiting.add(from);
-            LOG.info("a client joined the queue (" + waiting.size() + " waiting)");
-            if (waiting.size() >= 2) {
-                ClientConnection first = waiting.remove(0);
-                ClientConnection second = waiting.remove(0);
-                startMatch(first, second);
-            }
-        }
     }
 
-    /** Caller holds the lobby lock. Sends only queue messages, so it never blocks on the network. */
-    private void startMatch(ClientConnection first, ClientConnection second) {
+    /** Guest login: a name only, no password. Phase 7 replaces this with real accounts. */
+    private void guestLogin(ClientConnection from, Message message) {
+        if (from.session() != null) {
+            from.send(Message.of(MessageType.ERROR, "ALREADY_LOGGED_IN", "you are already logged in"));
+            return;
+        }
+        String name = field(message, 0);
+        if (!SessionRegistry.validName(name)) {
+            from.send(Message.of(MessageType.AUTH_FAIL, "BAD_NAME"));
+            return;
+        }
+        int rating = (int) config.setting("start_rating");
+        Session player = sessions.add(name, rating, from);
+        if (player == null) {
+            from.send(Message.of(MessageType.AUTH_FAIL, "NAME_TAKEN"));
+            return;
+        }
+        if (!from.bindSession(player)) {
+            // The connection dropped while logging in. Nobody is left to tell.
+            sessions.remove(player);
+            return;
+        }
+        from.send(Message.of(MessageType.AUTH_OK, name, Integer.toString(rating)));
+        sessions.broadcastPlayers();
+    }
+
+    /** Runs the action for a logged-in player. Anyone else gets NOT_LOGGED_IN. */
+    private static void withSession(ClientConnection from, Consumer<Session> action) {
+        Session player = from.session();
+        if (player == null) {
+            from.send(Message.of(MessageType.ERROR, "NOT_LOGGED_IN", "log in first"));
+            return;
+        }
+        action.accept(player);
+    }
+
+    /** Two humans. The caller has already moved both to IN_MATCH. The first player plays side A. */
+    @Override
+    public void startPlayers(Session first, Session second) {
         long id = matchIds.getAndIncrement();
         long seed = System.nanoTime() ^ id;
         Match match = new Match(id, config, seed, first, second);
         first.seat(new Seat(match, Side.A));
         second.seat(new Seat(match, Side.B));
-        first.send(Message.of(MessageType.MATCH_START, Long.toString(id), Side.A.name(), PLAYER_B_NAME));
-        second.send(Message.of(MessageType.MATCH_START, Long.toString(id), Side.B.name(), PLAYER_A_NAME));
-        matches.start(match);
-        LOG.info("match " + id + " started");
+        first.send(Message.of(MessageType.MATCH_START, Long.toString(id), Side.A.name(), second.name()));
+        second.send(Message.of(MessageType.MATCH_START, Long.toString(id), Side.B.name(), first.name()));
+        matches.start(match, () -> finish(List.of(first, second), null));
+        LOG.info("match " + id + " started: " + first.name() + " vs " + second.name());
+        sessions.broadcastPlayers();
     }
 
-    private void ready(ClientConnection from) {
-        Seat seat = from.seat();
+    /** One human against the AI lord. The caller has already moved the human to IN_MATCH. */
+    @Override
+    public void startAgainstAi(Session human) {
+        long id = matchIds.getAndIncrement();
+        long seed = System.nanoTime() ^ id;
+        AiLord ai = new AiLord(config, matches.scheduler(), new Random(seed));
+        Match match = new Match(id, config, seed, human, ai);
+        ai.bind(match);
+        human.seat(new Seat(match, Side.A));
+        human.send(Message.of(MessageType.MATCH_START, Long.toString(id), Side.A.name(), AiLord.NAME));
+        ai.start();
+        matches.start(match, () -> finish(List.of(human), ai));
+        LOG.info("match " + id + " started: " + human.name() + " vs the AI");
+        sessions.broadcastPlayers();
+    }
+
+    /**
+     * Runs once, after a match ends for any reason. Players go back to the lobby, unless they dropped (their
+     * state is then DISCONNECTED, so the compare-and-set does nothing).
+     */
+    private void finish(List<Session> players, AiLord ai) {
+        if (ai != null) {
+            ai.stop();
+        }
+        for (Session player : players) {
+            player.seat(null);
+            player.moveTo(PlayerState.IN_MATCH, PlayerState.LOBBY);
+        }
+        sessions.broadcastPlayers();
+    }
+
+    private void ready(Session player) {
+        Seat seat = player.seat();
         if (seat == null) {
-            from.send(Message.of(MessageType.ERROR, "NOT_IN_MATCH", "you are not in a match"));
+            player.send(Message.of(MessageType.ERROR, "NOT_IN_MATCH", "you are not in a match"));
             return;
         }
         seat.match().onReady(seat.side());
@@ -185,11 +286,13 @@ public final class Server implements ClientConnection.Listener {
 
     /** Hands a game request to the player's match. The match applies it on its next tick. */
     private static void forward(ClientConnection from, PlayerAction action) {
-        Seat seat = from.seat();
-        if (seat == null) {
-            from.send(Message.of(MessageType.ERROR, "NOT_IN_MATCH", "you are not in a match"));
-            return;
-        }
-        seat.match().submit(seat.side(), action);
+        withSession(from, player -> {
+            Seat seat = player.seat();
+            if (seat == null) {
+                player.send(Message.of(MessageType.ERROR, "NOT_IN_MATCH", "you are not in a match"));
+                return;
+            }
+            seat.match().submit(seat.side(), action);
+        });
     }
 }

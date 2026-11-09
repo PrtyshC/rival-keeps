@@ -160,6 +160,14 @@ public record GameConfig(
         s.put("golden_hour_ms", 15000.0);
         s.put("golden_hour_multiplier", 2.0);
         s.put("sabotage_percent", 25.0);
+        s.put("queue_tick_ms", 1000.0);
+        s.put("stats_log_ms", 10000.0);
+        s.put("ai_decision_ms", 500.0);
+        s.put("ai_key_delay_ms", 150.0);
+        s.put("ai_mistake_percent", 10.0);
+        s.put("ai_troop_percent", 50.0); // chance per decision round to try a troop
+        s.put("ai_tower_percent", 20.0);
+        s.put("ai_power_percent", 10.0);
         return s;
     }
 }

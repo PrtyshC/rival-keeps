@@ -38,19 +38,33 @@ public final class ClientConnection implements MessageSink {
     private final Listener listener;
     private final OutgoingQueue outgoing = new OutgoingQueue(QUEUE_CAPACITY);
     private final AtomicBoolean closed = new AtomicBoolean();
-    private volatile Seat seat;
+    // Guarded by this. Login and a drop can race on different threads, so both go through these methods.
+    private Session session;
+    private boolean dropped;
 
     public ClientConnection(Socket socket, Listener listener) {
         this.socket = socket;
         this.listener = listener;
     }
 
-    public Seat seat() {
-        return seat;
+    /** The logged-in player on this connection, or null before login. */
+    public synchronized Session session() {
+        return session;
     }
 
-    public void seat(Seat seat) {
-        this.seat = seat;
+    /** Attaches a logged-in player. Returns false if the connection has already dropped. */
+    public synchronized boolean bindSession(Session player) {
+        if (dropped) {
+            return false;
+        }
+        session = player;
+        return true;
+    }
+
+    /** Called once, when the connection closes. Returns the player, so the server can clean up after them. */
+    synchronized Session dropSession() {
+        dropped = true;
+        return session;
     }
 
     public void start() {

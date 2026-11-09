@@ -58,6 +58,11 @@ public final class ServerConnection {
         return latest.get();
     }
 
+    /** Drops the newest snapshot, so a new match never draws the last one from the match before. */
+    public void forgetSnapshot() {
+        latest.set(null);
+    }
+
     /** The next non-snapshot message from the server, or null. Call from the Swing thread. */
     public Message nextEvent() {
         return events.poll();
