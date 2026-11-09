@@ -11,22 +11,25 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import com.rivalkeeps.server.sim.Arena;
-import com.rivalkeeps.server.sim.MatchState;
-import com.rivalkeeps.server.sim.Troop;
+import com.rivalkeeps.client.Catalog;
+import com.rivalkeeps.shared.Arena;
+import com.rivalkeeps.shared.EntityAction;
+import com.rivalkeeps.shared.EntityKind;
+import com.rivalkeeps.shared.EntityView;
 import com.rivalkeeps.shared.MovementType;
 import com.rivalkeeps.shared.Side;
+import com.rivalkeeps.shared.Snapshot;
+import com.rivalkeeps.shared.TroopDef;
+import com.rivalkeeps.shared.TroopType;
 
 /**
- * Draws every troop, with Tiny Swords sprites when present and code-drawn shapes when not, plus a short
- * puff where a troop died. Walking is detected by comparing each troop's x with the last frame; a troop
- * that stays still plays its attack animation, because the rules stop a troop only when something is in
- * range. It keeps the last frame's troops, so it is stateful and must only be used from the EDT.
+ * Draws every troop with Tiny Swords sprites when present and code-drawn shapes when not, plus a dust puff
+ * where a troop died. Walk or attack comes from the server's action field. A troop that vanishes between
+ * frames has died. It keeps the last frame's troops, so it is stateful and must only be used on the EDT.
  */
 public final class TroopPainter {
 
     private static final long PUFF_MS = 400;
-    private static final double MOVE_EPSILON = 0.01;
     /** Scale for unit sprites. A 192 px Tiny Swords frame becomes 96 px, the same height as a tower. */
     static final double UNIT_SCALE = 0.5;
 
@@ -35,7 +38,7 @@ public final class TroopPainter {
     private Map<Long, Seen> previous = new HashMap<>();
     private final List<Puff> puffs = new ArrayList<>();
 
-    private record Seen(double x, Side side, boolean walking) {
+    private record Seen(double x, Side side) {
     }
 
     private record Puff(double screenX, Side side, long startMs) {
@@ -45,14 +48,16 @@ public final class TroopPainter {
         this.sprites = sprites;
     }
 
-    public void draw(Graphics2D g, MatchState state) {
-        long now = state.elapsedMs();
+    public void draw(Graphics2D g, Frame frame) {
+        Snapshot s = frame.snapshot();
+        long now = s.elapsedMs();
         Map<Long, Seen> current = new HashMap<>();
-        for (Troop troop : state.troops()) {
-            Seen before = previous.get(troop.id());
-            boolean walking = before == null || Math.abs(before.x() - troop.x()) > MOVE_EPSILON;
-            current.put(troop.id(), new Seen(troop.x(), troop.side(), walking));
-            drawTroop(g, troop, walking, now);
+        for (EntityView entity : s.entities()) {
+            if (entity.kind() == EntityKind.TROOP) {
+                double x = frame.x(entity);
+                current.put(entity.id(), new Seen(x, entity.side()));
+                drawTroop(g, entity, x, now);
+            }
         }
         for (Map.Entry<Long, Seen> gone : previous.entrySet()) {
             if (!current.containsKey(gone.getKey())) {
@@ -64,47 +69,48 @@ public final class TroopPainter {
         drawPuffs(g, now);
     }
 
-    private void drawTroop(Graphics2D g, Troop troop, boolean walking, long now) {
-        int cx = (int) Math.round(camera.screenX(troop.x()));
+    private void drawTroop(Graphics2D g, EntityView entity, double x, long now) {
+        TroopType type = TroopType.valueOf(entity.type());
+        TroopDef def = Catalog.CONFIG.troops().get(type);
+        boolean walking = entity.action() == EntityAction.WALK;
+        int cx = (int) Math.round(camera.screenX(x));
         int bob = walking && Animator.frameIndex(now, 8, 2) == 1 ? -2 : 0;
         int baseY = ScreenLayout.LANE_Y + 2 + bob;
-        if (troop.movement() == MovementType.AIR) {
+        boolean flying = def.movement() == MovementType.AIR;
+        if (flying) {
             baseY -= 40;
         }
-        Optional<BufferedImage> frame = unitFrame(troop, walking, now);
+        Optional<BufferedImage> frame = unitFrame(type, entity.side(), walking, now);
         if (frame.isPresent()) {
-            SpriteDraw.drawCentered(g, frame.get(), cx, baseY, UNIT_SCALE, troop.side() == Side.B);
-            if (troop.movement() == MovementType.AIR) {
-                drawWings(g, cx, baseY, Palette.of(troop.side()), walking, now);
+            SpriteDraw.drawCentered(g, frame.get(), cx, baseY, UNIT_SCALE, entity.side() == Side.B);
+            if (flying) {
+                drawWings(g, cx, baseY, Palette.of(entity.side()), walking, now);
             }
         } else {
-            drawShapes(g, troop, cx, baseY, walking, now);
+            drawShapes(g, def, entity.side(), cx, baseY, walking, now);
         }
         g.setColor(Palette.TEXT);
-        g.drawString(String.valueOf(troop.def().name().charAt(0)), cx - 3, baseY - 26);
-        HpBar.draw(g, cx, baseY - 32, 22, troop.hp(), troop.maxHp());
+        g.drawString(String.valueOf(def.name().charAt(0)), cx - 3, baseY - 26);
+        HpBar.draw(g, cx, baseY - 32, 22, entity.hp(), entity.maxHp());
     }
 
-    private Optional<BufferedImage> unitFrame(Troop troop, boolean walking, long now) {
-        return ArtMap.unit(troop.def().id()).flatMap(art -> {
-            String path = ArtMap.unitPath(troop.side(), art, walking);
-            return sprites.strip(path).map(strip -> strip.frame(
-                    Animator.frameIndex(now, art.fps(), strip.frameCount())));
-        });
+    private Optional<BufferedImage> unitFrame(TroopType type, Side side, boolean walking, long now) {
+        return ArtMap.unit(type).flatMap(art -> sprites.strip(ArtMap.unitPath(side, art, walking))
+                .map(strip -> strip.frame(Animator.frameIndex(now, art.fps(), strip.frameCount()))));
     }
 
-    private void drawShapes(Graphics2D g, Troop troop, int cx, int baseY, boolean walking, long now) {
-        Color color = Palette.of(troop.side());
-        if (troop.movement() == MovementType.SIEGE) {
+    private void drawShapes(Graphics2D g, TroopDef def, Side side, int cx, int baseY, boolean walking, long now) {
+        Color color = Palette.of(side);
+        if (def.movement() == MovementType.SIEGE) {
             drawWagon(g, cx, baseY, color);
-        } else if (troop.movement() == MovementType.AIR) {
+        } else if (def.movement() == MovementType.AIR) {
             g.setColor(color);
             g.fillOval(cx - 6, baseY - 8, 12, 9);
             drawWings(g, cx, baseY, color, walking, now);
         } else {
-            drawFootUnit(g, cx, baseY, color, troop.def().armored());
+            drawFootUnit(g, cx, baseY, color, def.armored());
         }
-        drawWeapon(g, cx, baseY, Arena.direction(troop.side()), color, walking, now);
+        drawWeapon(g, cx, baseY, Arena.direction(side), color, walking, now);
     }
 
     private static void drawFootUnit(Graphics2D g, int cx, int baseY, Color color, boolean armored) {

@@ -123,6 +123,7 @@ public record GameConfig(
     private static Map<String, Double> settingDefaults() {
         Map<String, Double> s = new HashMap<>();
         s.put("castle_hp", 3000.0);
+        s.put("start_gold", 500.0); // temporary: until the minigame gives gold in Phase 5
         s.put("tick_ms", 50.0);
         s.put("countdown_ms", 3000.0);
         s.put("overtime_start_ms", 360000.0);

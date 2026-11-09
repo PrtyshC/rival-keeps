@@ -1,6 +1,6 @@
 package com.rivalkeeps.client.render;
 
-import com.rivalkeeps.server.sim.Arena;
+import com.rivalkeeps.shared.Arena;
 
 /**
  * Maps world x (0 to 1000, see plan 3.2) to screen pixels inside the battle strip. It is used only on

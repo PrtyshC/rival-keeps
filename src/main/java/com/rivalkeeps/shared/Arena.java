@@ -1,4 +1,4 @@
-package com.rivalkeeps.server.sim;
+package com.rivalkeeps.shared;
 
 import com.rivalkeeps.shared.Side;
 
@@ -37,6 +37,16 @@ public final class Arena {
     /** +1 when a side's troops walk right, -1 when they walk left. */
     public static int direction(Side side) {
         return side == Side.A ? 1 : -1;
+    }
+
+    /** The slot whose position is x, or -1 when x is not a slot. Snapshots carry x, not the slot number. */
+    public static int slotAt(Side side, double x) {
+        for (int slot = 0; slot < slotCount(); slot++) {
+            if (Math.abs(slotX(side, slot) - x) < 0.5) {
+                return slot;
+            }
+        }
+        return -1;
     }
 
     /** True when x lies on this side's half of the lane. */

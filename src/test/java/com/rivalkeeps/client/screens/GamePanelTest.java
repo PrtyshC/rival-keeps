@@ -5,12 +5,14 @@ import java.awt.image.BufferedImage;
 
 import org.junit.jupiter.api.Test;
 
-/** Builds the battle panel and paints one frame into an image. No window is shown. */
+import com.rivalkeeps.client.net.ServerConnection;
+
+/** Builds the battle panel with no server and paints it once. No window is shown. */
 class GamePanelTest {
 
     @Test
-    void paintsOneFrameWithoutErrors() {
-        GamePanel panel = new GamePanel();
+    void paintsWhileWaitingForTheServer() {
+        GamePanel panel = new GamePanel(new ServerConnection());
         BufferedImage img = new BufferedImage(1280, 720, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = img.createGraphics();
         panel.paintComponent(g);

@@ -1,5 +1,7 @@
 package com.rivalkeeps.server.sim;
 
+import com.rivalkeeps.shared.Arena;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.SplittableRandom;

@@ -1,13 +1,20 @@
 package com.rivalkeeps.client;
 
+import java.io.IOException;
+
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 
+import com.rivalkeeps.client.net.ServerConnection;
 import com.rivalkeeps.client.screens.GamePanel;
+import com.rivalkeeps.shared.Message;
+import com.rivalkeeps.shared.MessageType;
+import com.rivalkeeps.shared.Protocol;
 
 /**
- * Entry point for the Swing client. The window is built on the Event Dispatch Thread, because Swing
- * components may only be touched from that thread. Phase 3 opens the local battle view.
+ * Entry point for the Swing client. It connects to the server first, on the main thread, so a missing
+ * server is reported before any window opens. Then the window is built on the Event Dispatch Thread,
+ * because Swing components may only be touched from that thread.
  */
 public final class ClientMain {
 
@@ -19,13 +26,31 @@ public final class ClientMain {
     }
 
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(ClientMain::openWindow);
+        String host = Protocol.DEFAULT_HOST;
+        int port = Protocol.DEFAULT_PORT;
+        for (int i = 0; i + 1 < args.length; i++) {
+            if (args[i].equals("--host")) {
+                host = args[i + 1];
+            } else if (args[i].equals("--port")) {
+                port = Integer.parseInt(args[i + 1]);
+            }
+        }
+        ServerConnection server = new ServerConnection();
+        try {
+            server.connect(host, port);
+        } catch (IOException e) {
+            System.err.println("Could not connect to " + host + ":" + port + " (" + e.getMessage() + ")");
+            System.exit(1);
+            return;
+        }
+        server.send(Message.of(MessageType.HELLO, Integer.toString(Protocol.VERSION)));
+        SwingUtilities.invokeLater(() -> openWindow(server));
     }
 
-    private static void openWindow() {
+    private static void openWindow(ServerConnection server) {
         JFrame frame = new JFrame(TITLE);
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        GamePanel panel = new GamePanel();
+        GamePanel panel = new GamePanel(server);
         frame.setContentPane(panel);
         frame.pack();
         frame.setResizable(false);

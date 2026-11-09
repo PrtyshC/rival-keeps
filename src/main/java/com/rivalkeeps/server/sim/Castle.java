@@ -1,5 +1,7 @@
 package com.rivalkeeps.server.sim;
 
+import com.rivalkeeps.shared.Arena;
+
 import com.rivalkeeps.shared.Side;
 
 /**
