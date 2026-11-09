@@ -82,4 +82,18 @@ class SnapshotCodecTest {
         bad.set(8, "NUKE:5");
         assertThrows(ProtocolException.class, () -> SnapshotCodec.fromMessage(new Message(MessageType.STATE, bad)));
     }
+
+    @Test
+    void rejectsDuplicateCooldownKey() {
+        List<String> bad = new java.util.ArrayList<>(SnapshotCodec.toMessage(fullSnapshot()).fields());
+        bad.set(8, "RALLY:1,RALLY:2");
+        assertThrows(ProtocolException.class, () -> SnapshotCodec.fromMessage(new Message(MessageType.STATE, bad)));
+    }
+
+    @Test
+    void rejectsDuplicateUpgradeKey() {
+        List<String> bad = new java.util.ArrayList<>(SnapshotCodec.toMessage(fullSnapshot()).fields());
+        bad.set(9, "FARMS:1,FARMS:2");
+        assertThrows(ProtocolException.class, () -> SnapshotCodec.fromMessage(new Message(MessageType.STATE, bad)));
+    }
 }

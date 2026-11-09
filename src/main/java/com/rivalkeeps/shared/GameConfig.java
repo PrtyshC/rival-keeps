@@ -1,16 +1,20 @@
 package com.rivalkeeps.shared;
 
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Every balance number from spec section 3. Phase 1 holds them in code through defaults(), as a
- * stand-in. Phase 7 replaces defaults() with values loaded from the database seed (section 9),
- * so tuning becomes a data change.
+ * The balance numbers from spec section 3, as typed records and a settings map.
  *
- * Scalar settings live in a map keyed by name. Missing keys fail loudly, so a typo cannot
- * silently fall back to zero.
+ * Phase 1 builds them in code through defaults(). Phase 7 replaces defaults() with values loaded from
+ * the database seed (section 9), so tuning becomes a data change.
+ *
+ * Not in here yet: the drop table (3.6), and the drop rewards and timings (Lucky Chest 150, Gold Vein 100,
+ * Coin Pouch 25, relic and crate durations, Golden Hour length). They arrive with the drop code in Phase 5.
+ *
+ * Scalar settings live in a map keyed by name. A missing key throws, so a typo cannot silently become zero.
  */
 public record GameConfig(
         Map<TroopType, TroopDef> troops,
@@ -42,27 +46,27 @@ public record GameConfig(
 
     private static Map<TroopType, TroopDef> troopDefaults() {
         Map<TroopType, TroopDef> t = new EnumMap<>(TroopType.class);
-        t.put(TroopType.MILITIA, new TroopDef(TroopType.MILITIA, "Peasant Militia", 50, 60, 8, 25, 45, 1000, 400, false, MovementType.GROUND, "Cheap swarm"));
-        t.put(TroopType.SCOUT, new TroopDef(TroopType.SCOUT, "Scout", 70, 45, 6, 20, 95, 800, 300, false, MovementType.GROUND, "Fast; runs past the front line"));
-        t.put(TroopType.FOOTMAN, new TroopDef(TroopType.FOOTMAN, "Footman", 120, 200, 16, 25, 32, 1000, 800, false, MovementType.GROUND, "Solid frontline"));
-        t.put(TroopType.ARCHER, new TroopDef(TroopType.ARCHER, "Archer", 150, 80, 14, 150, 32, 1200, 800, false, MovementType.GROUND, "Ranged; can hit Griffins"));
-        t.put(TroopType.KNIGHT, new TroopDef(TroopType.KNIGHT, "Knight", 320, 360, 30, 30, 60, 1000, 1500, true, MovementType.GROUND, "Armored; charge doubles first hit"));
-        t.put(TroopType.GRIFFIN, new TroopDef(TroopType.GRIFFIN, "Griffin Rider", 220, 120, 18, 30, 55, 1000, 1200, false, MovementType.AIR, "Flies over walls"));
-        t.put(TroopType.RAM, new TroopDef(TroopType.RAM, "Battering Ram", 260, 300, 70, 25, 25, 1500, 2000, false, MovementType.SIEGE, "Hits buildings only"));
-        t.put(TroopType.SAPPER, new TroopDef(TroopType.SAPPER, "Sapper", 400, 120, 450, 25, 38, 0, 2000, false, MovementType.GROUND, "Walks past troops; explodes once"));
+        t.put(TroopType.MILITIA, new TroopDef(TroopType.MILITIA, "Peasant Militia", 50, 60, 8, 25, 45, 1000, 400, false, MovementType.GROUND, false, "Cheap swarm"));
+        t.put(TroopType.SCOUT, new TroopDef(TroopType.SCOUT, "Scout", 70, 45, 6, 20, 95, 800, 300, false, MovementType.GROUND, false, "Fast; runs past the front line"));
+        t.put(TroopType.FOOTMAN, new TroopDef(TroopType.FOOTMAN, "Footman", 120, 200, 16, 25, 32, 1000, 800, false, MovementType.GROUND, false, "Solid frontline"));
+        t.put(TroopType.ARCHER, new TroopDef(TroopType.ARCHER, "Archer", 150, 80, 14, 150, 32, 1200, 800, false, MovementType.GROUND, false, "Ranged; can hit Griffins"));
+        t.put(TroopType.KNIGHT, new TroopDef(TroopType.KNIGHT, "Knight", 320, 360, 30, 30, 60, 1000, 1500, true, MovementType.GROUND, false, "Armored; charge doubles first hit"));
+        t.put(TroopType.GRIFFIN, new TroopDef(TroopType.GRIFFIN, "Griffin Rider", 220, 120, 18, 30, 55, 1000, 1200, false, MovementType.AIR, false, "Flies over walls"));
+        t.put(TroopType.RAM, new TroopDef(TroopType.RAM, "Battering Ram", 260, 300, 70, 25, 25, 1500, 2000, false, MovementType.SIEGE, false, "Hits buildings only"));
+        t.put(TroopType.SAPPER, new TroopDef(TroopType.SAPPER, "Sapper", 400, 120, 450, 25, 38, 0, 2000, false, MovementType.GROUND, true, "Walks past troops; explodes once"));
         return t;
     }
 
     private static Map<TowerType, TowerDef> towerDefaults() {
         Map<TowerType, TowerDef> t = new EnumMap<>(TowerType.class);
-        t.put(TowerType.ARROW_TOWER, new TowerDef(TowerType.ARROW_TOWER, "Archer Tower", 150, 450, 12, 170, 1000, 0, TargetKind.BOTH, "NONE", "Hits the enemy troop nearest your castle"));
-        t.put(TowerType.BALLISTA, new TowerDef(TowerType.BALLISTA, "Ballista", 300, 550, 50, 230, 2500, 0, TargetKind.GROUND, "NONE", "Double damage vs Armored and Siege"));
-        t.put(TowerType.FIRE_POT, new TowerDef(TowerType.FIRE_POT, "Fire Pot", 350, 500, 22, 130, 2000, 45, TargetKind.GROUND, "NONE", "Splash on ground troops"));
-        t.put(TowerType.BOLAS, new TowerDef(TowerType.BOLAS, "Bolas Tower", 200, 400, 8, 150, 1500, 0, TargetKind.GROUND, "SLOW", "Slows target 50% for 3 s"));
-        t.put(TowerType.WINDLASS, new TowerDef(TowerType.WINDLASS, "Windlass", 200, 400, 30, 200, 1500, 0, TargetKind.AIR, "NONE", "Air only"));
-        t.put(TowerType.CAULDRON, new TowerDef(TowerType.CAULDRON, "Cauldron", 260, 450, 0, 120, 3000, 0, TargetKind.GROUND, "POISON", "6 damage per second for 4 s"));
-        t.put(TowerType.BARRACKS, new TowerDef(TowerType.BARRACKS, "Barracks", 240, 500, 0, 0, 12000, 0, TargetKind.NONE, "SPAWN_MILITIA", "Spawns a free militia every 12 s; max 3"));
-        t.put(TowerType.WALL, new TowerDef(TowerType.WALL, "Stone Wall", 100, 1000, 0, 0, 0, 0, TargetKind.GROUND, "BLOCK", "Blocks ground troops; air flies over"));
+        t.put(TowerType.ARROW_TOWER, new TowerDef(TowerType.ARROW_TOWER, "Archer Tower", 150, 450, 12, 170, 1000, 0, TargetKind.BOTH, TowerEffect.NONE, 0, "Hits the enemy troop nearest your castle"));
+        t.put(TowerType.BALLISTA, new TowerDef(TowerType.BALLISTA, "Ballista", 300, 550, 50, 230, 2500, 0, TargetKind.GROUND, TowerEffect.NONE, 0, "Double damage vs Armored and Siege"));
+        t.put(TowerType.FIRE_POT, new TowerDef(TowerType.FIRE_POT, "Fire Pot", 350, 500, 22, 130, 2000, 45, TargetKind.GROUND, TowerEffect.NONE, 0, "Splash on ground troops"));
+        t.put(TowerType.BOLAS, new TowerDef(TowerType.BOLAS, "Bolas Tower", 200, 400, 8, 150, 1500, 0, TargetKind.GROUND, TowerEffect.SLOW, 0, "Slows target 50% for 3 s"));
+        t.put(TowerType.WINDLASS, new TowerDef(TowerType.WINDLASS, "Windlass", 200, 400, 30, 200, 1500, 0, TargetKind.AIR, TowerEffect.NONE, 0, "Air only"));
+        t.put(TowerType.CAULDRON, new TowerDef(TowerType.CAULDRON, "Cauldron", 260, 450, 0, 120, 3000, 0, TargetKind.GROUND, TowerEffect.POISON, 0, "6 damage per second for 4 s"));
+        t.put(TowerType.BARRACKS, new TowerDef(TowerType.BARRACKS, "Barracks", 240, 500, 0, 0, 0, 0, TargetKind.NONE, TowerEffect.SPAWN_MILITIA, 12000, "Spawns a free militia every 12 s; max 3 alive"));
+        t.put(TowerType.WALL, new TowerDef(TowerType.WALL, "Stone Wall", 100, 1000, 0, 0, 0, 0, TargetKind.NONE, TowerEffect.BLOCK, 0, "Blocks ground troops; air flies over"));
         return t;
     }
 
@@ -80,17 +84,17 @@ public record GameConfig(
 
     private static Map<PowerType, PowerDef> powerDefaults() {
         Map<PowerType, PowerDef> p = new EnumMap<>(PowerType.class);
-        p.put(PowerType.RALLY, new PowerDef(PowerType.RALLY, "Rally Horn", 200, 45000, 10000, 0.30, "Troops +30% speed and damage"));
-        p.put(PowerType.VOLLEY, new PowerDef(PowerType.VOLLEY, "Arrow Volley", 250, 40000, 0, 70, "70 damage to every enemy troop on your half"));
-        p.put(PowerType.REPAIR, new PowerDef(PowerType.REPAIR, "Repair Crews", 300, 60000, 0, 0.40, "Heals your towers and walls 40% of max HP"));
-        p.put(PowerType.TAR, new PowerDef(PowerType.TAR, "Tar Pit", 200, 45000, 8000, 0.50, "Enemy troops on your half 50% slower"));
-        p.put(PowerType.STREAK_SHIELD, new PowerDef(PowerType.STREAK_SHIELD, "Streak Shield", 300, 120000, 30000, 0, "A wrong key does not break your streak"));
-        p.put(PowerType.METEOR, new PowerDef(PowerType.METEOR, "Meteor", 10000, 0, 5000, 0, "Destroys the enemy castle; once per match"));
+        p.put(PowerType.RALLY, new PowerDef(PowerType.RALLY, "Rally Horn", 200, 45000, 10000, false, 0.30, "Troops +30% speed and damage"));
+        p.put(PowerType.VOLLEY, new PowerDef(PowerType.VOLLEY, "Arrow Volley", 250, 40000, 0, false, 70, "70 damage to every enemy troop on your half"));
+        p.put(PowerType.REPAIR, new PowerDef(PowerType.REPAIR, "Repair Crews", 300, 60000, 0, false, 0.40, "Heals your towers and walls 40% of max HP"));
+        p.put(PowerType.TAR, new PowerDef(PowerType.TAR, "Tar Pit", 200, 45000, 8000, false, 0.50, "Enemy troops on your half 50% slower"));
+        p.put(PowerType.STREAK_SHIELD, new PowerDef(PowerType.STREAK_SHIELD, "Streak Shield", 300, 120000, 30000, false, 0, "A wrong key does not break your streak"));
+        p.put(PowerType.METEOR, new PowerDef(PowerType.METEOR, "Meteor", 10000, 0, 5000, true, 0, "Destroys the enemy castle; once per match"));
         return p;
     }
 
     private static Map<String, Double> settingDefaults() {
-        Map<String, Double> s = new java.util.HashMap<>();
+        Map<String, Double> s = new HashMap<>();
         s.put("castle_hp", 3000.0);
         s.put("tick_ms", 50.0);
         s.put("countdown_ms", 3000.0);

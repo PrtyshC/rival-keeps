@@ -116,7 +116,9 @@ public final class SnapshotCodec {
             if (p.length != 2) {
                 throw new ProtocolException("bad cooldown: " + item);
             }
-            out.put(parseEnum(PowerType.class, p[0]), parseLong(p[1]));
+            if (out.put(parseEnum(PowerType.class, p[0]), parseLong(p[1])) != null) {
+                throw new ProtocolException("duplicate cooldown: " + p[0]);
+            }
         }
         return out;
     }
@@ -140,7 +142,9 @@ public final class SnapshotCodec {
             if (p.length != 2) {
                 throw new ProtocolException("bad upgrade level: " + item);
             }
-            out.put(parseEnum(UpgradeType.class, p[0]), parseInt(p[1]));
+            if (out.put(parseEnum(UpgradeType.class, p[0]), parseInt(p[1])) != null) {
+                throw new ProtocolException("duplicate upgrade level: " + p[0]);
+            }
         }
         return out;
     }

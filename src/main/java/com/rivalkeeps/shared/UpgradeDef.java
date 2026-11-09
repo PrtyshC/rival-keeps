@@ -1,11 +1,15 @@
 package com.rivalkeeps.shared;
 
+import static com.rivalkeeps.shared.DefChecks.require;
+
 import java.util.List;
 
 /**
- * One upgrade line (spec 3.10). costs has one entry per level, so its size is maxLevel.
- * valuePerLevel means different things per upgrade (a percent, HP, or a range change), so the
- * description says what it is. Farms income is in the settings, not here, because its steps are uneven.
+ * One upgrade line (spec 3.10). costs has one entry per level, so its size must equal maxLevel.
+ *
+ * valuePerLevel is not typed yet: the unit depends on the upgrade (a percent, HP, or a spawn-gap change).
+ * The description says what it means. Phase 5 replaces it with typed effects. Farms income is in the
+ * settings, not here, because its steps are uneven.
  */
 public record UpgradeDef(
         UpgradeType id,
@@ -16,6 +20,8 @@ public record UpgradeDef(
         String description) {
 
     public UpgradeDef {
+        require(maxLevel > 0, id + ": maxLevel must be positive");
         costs = List.copyOf(costs);
+        require(costs.size() == maxLevel, id + ": needs exactly one cost per level");
     }
 }
