@@ -66,7 +66,7 @@ final class ChallengeService {
         }
         to.send(Message.of(MessageType.CHALLENGE_IN, Long.toString(id), from.name()));
         from.send(Message.of(MessageType.CHALLENGE_UPDATE, Long.toString(id), "PENDING"));
-        registry.broadcastPlayers();
+        registry.announce(from);
     }
 
     /** The target says yes. Only one accept can win: the challenger and then the target must each still be free. */
@@ -87,7 +87,7 @@ final class ChallengeService {
             c.from().moveTo(IN_MATCH, LOBBY);
             notify(c.from(), Message.of(MessageType.CHALLENGE_UPDATE, Long.toString(id), "CANCELLED"));
             error(target, "TARGET_BUSY", "you are already in a match");
-            registry.broadcastPlayers();
+            registry.announce(c.from());
             return;
         }
         c.from().send(Message.of(MessageType.CHALLENGE_UPDATE, Long.toString(id), "ACCEPTED"));
@@ -148,7 +148,7 @@ final class ChallengeService {
         Message update = Message.of(MessageType.CHALLENGE_UPDATE, Long.toString(c.id()), status);
         notify(c.from(), update);
         notify(c.to(), update);
-        registry.broadcastPlayers();
+        registry.announce(c.from());
     }
 
     /** A player who has dropped off has no connection left to tell. */

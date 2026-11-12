@@ -1,5 +1,6 @@
 package com.rivalkeeps.server;
 
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 import com.rivalkeeps.shared.Message;
@@ -19,6 +20,7 @@ public final class Session implements MessageSink {
     private final AtomicReference<PlayerState> state = new AtomicReference<>(PlayerState.LOBBY);
     private volatile int rating;
     private volatile Seat seat;
+    private volatile Set<String> friends = Set.of();
 
     public Session(String name, int rating, MessageSink sink) {
         this(name, 0, rating, null, sink);
@@ -65,6 +67,15 @@ public final class Session implements MessageSink {
     /** Used only when the connection drops, which ends any state the player was in. */
     public void disconnected() {
         state.set(PlayerState.DISCONNECTED);
+    }
+
+    /** The names of this player's friends, so presence can be pushed without a database read. */
+    public Set<String> friends() {
+        return friends;
+    }
+
+    public void friends(Set<String> names) {
+        this.friends = Set.copyOf(names);
     }
 
     public Seat seat() {

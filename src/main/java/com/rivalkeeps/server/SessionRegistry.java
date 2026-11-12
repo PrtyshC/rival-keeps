@@ -10,11 +10,12 @@ import com.rivalkeeps.shared.Message;
 import com.rivalkeeps.shared.MessageType;
 
 /**
- * Who is online, by name. Names are unique, so a second login with the same name is refused. The lobby
- * list is sent to every logged-in player whenever it changes, using the same non-blocking send as matches.
+ * Who is online, by name. Names are unique, so a second login with the same name is refused. A change of
+ * state is pushed to that player's online friends, using the same non-blocking send as matches.
  */
 public final class SessionRegistry {
 
+    public static final String OFFLINE = "OFFLINE";
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{3,16}");
 
     private final ConcurrentHashMap<String, Session> byName = new ConcurrentHashMap<>();
@@ -51,18 +52,24 @@ public final class SessionRegistry {
         return new ArrayList<>(byName.values());
     }
 
-    /** Sends the whole online list to everyone: "name,STATE,rating;..." */
-    public void broadcastPlayers() {
-        StringBuilder list = new StringBuilder();
-        for (Session session : all()) {
-            if (list.length() > 0) {
-                list.append(';');
+    /** What a friend sees for this player: the state name, or OFFLINE once the player is gone. */
+    public String statusOf(String name) {
+        Session session = byName.get(name);
+        return session == null ? OFFLINE : session.state().name();
+    }
+
+    /**
+     * Pushes this player's status to their online friends only (spec Phase 8). Call it after every change
+     * of state. Nobody else is told, so a stranger cannot watch when someone is online.
+     */
+    public void announce(Session who) {
+        String status = byName.get(who.name()) == who ? who.state().name() : OFFLINE;
+        Message message = Message.of(MessageType.PRESENCE, who.name(), status, Integer.toString(who.rating()));
+        for (String friend : who.friends()) {
+            Session online = byName.get(friend);
+            if (online != null) {
+                online.send(message);
             }
-            list.append(session.name()).append(',').append(session.state()).append(',').append(session.rating());
-        }
-        Message message = Message.of(MessageType.PLAYERS, list.toString());
-        for (Session session : all()) {
-            session.send(message);
         }
     }
 }

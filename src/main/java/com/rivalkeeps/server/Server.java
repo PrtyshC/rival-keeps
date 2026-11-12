@@ -3,36 +3,30 @@ package com.rivalkeeps.server;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
-import java.time.Instant;
-import java.util.List;
-import java.util.Random;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import com.rivalkeeps.server.ai.AiLord;
 import com.rivalkeeps.server.db.Storage;
 import com.rivalkeeps.shared.GameConfig;
 import com.rivalkeeps.shared.Message;
 import com.rivalkeeps.shared.MessageType;
 import com.rivalkeeps.shared.PowerType;
 import com.rivalkeeps.shared.Protocol;
-import com.rivalkeeps.shared.Side;
 import com.rivalkeeps.shared.TowerType;
 import com.rivalkeeps.shared.TroopType;
 import com.rivalkeeps.shared.UpgradeType;
 
 /**
  * Accepts clients and routes their messages (plan 6.2). A client says HELLO, registers or logs in, and then
- * challenges someone or joins the random queue. This class starts matches and ends them: it moves the
- * players in and out of IN_MATCH. The acceptor runs on its own thread, and each client has a reader and a
- * writer thread (see ClientConnection).
+ * challenges someone or joins the random queue. Each message is handed to the service that owns it;
+ * MatchLauncher starts and ends matches. The acceptor runs on its own thread, and each client has a reader
+ * and a writer thread (see ClientConnection).
  */
-public final class Server implements ClientConnection.Listener, MatchStarter {
+public final class Server implements ClientConnection.Listener {
 
     private static final Logger LOG = Logger.getLogger(Server.class.getName());
     private static final long QUEUE_TICK_MS = 1000;
@@ -46,9 +40,8 @@ public final class Server implements ClientConnection.Listener, MatchStarter {
     private final MatchmakingQueue queue;
     private final Storage storage;
     private final LoginHandler logins;
-    private final MatchResults results;
+    private final FriendService friends;
     private final ScheduledExecutorService lobbyTimers;
-    private final AtomicLong matchIds = new AtomicLong(1);
     private volatile ServerSocket listenSocket;
     private volatile boolean running;
 
@@ -62,11 +55,12 @@ public final class Server implements ClientConnection.Listener, MatchStarter {
             thread.setDaemon(true);
             return thread;
         });
-        this.challenges = new ChallengeService(sessions, this, lobbyTimers,
+        MatchStarter launcher = new MatchLauncher(config, matches, sessions, new MatchResults(storage, sessions));
+        this.challenges = new ChallengeService(sessions, launcher, lobbyTimers,
                 (long) config.setting("challenge_expiry_ms"));
-        this.queue = new MatchmakingQueue(sessions, this, config, () -> System.nanoTime() / 1_000_000L);
-        this.logins = new LoginHandler(storage, sessions, challenges, queue);
-        this.results = new MatchResults(storage, sessions);
+        this.queue = new MatchmakingQueue(sessions, launcher, config, () -> System.nanoTime() / 1_000_000L);
+        this.friends = new FriendService(storage, sessions);
+        this.logins = new LoginHandler(storage, sessions, challenges, queue, friends);
     }
 
     /** Binds the port and starts the acceptor. Port 0 picks any free port (used by the tests). */
@@ -137,6 +131,10 @@ public final class Server implements ClientConnection.Listener, MatchStarter {
             case REGISTER -> logins.register(from, message);
             case LOGIN -> logins.login(from, message);
             case LOGOUT -> logins.logout(from);
+            case FRIEND_REQUEST -> withSession(from, s -> friends.request(s, field(message, 0)));
+            case FRIEND_ACCEPT -> withSession(from, s -> friends.accept(s, field(message, 0)));
+            case FRIEND_DECLINE -> withSession(from, s -> friends.decline(s, field(message, 0)));
+            case FRIEND_REMOVE -> withSession(from, s -> friends.remove(s, field(message, 0)));
             case CHALLENGE -> withSession(from, s -> challenges.challenge(s, field(message, 0)));
             case CHALLENGE_ACCEPT -> withSession(from, s -> challenges.accept(s, longField(message, 0)));
             case CHALLENGE_DECLINE -> withSession(from, s -> challenges.decline(s, longField(message, 0)));
@@ -193,7 +191,7 @@ public final class Server implements ClientConnection.Listener, MatchStarter {
             LOG.info("match " + seat.match().id() + ": " + gone.name() + " disconnected");
             seat.match().abandon(seat.side());
         }
-        sessions.broadcastPlayers();
+        sessions.announce(gone);
     }
 
     private void hello(ClientConnection from, Message message) {
@@ -212,60 +210,6 @@ public final class Server implements ClientConnection.Listener, MatchStarter {
             return;
         }
         action.accept(player);
-    }
-
-    /** Two humans. The caller has already moved both to IN_MATCH. The first player plays side A. */
-    @Override
-    public void startPlayers(Session first, Session second) {
-        long id = matchIds.getAndIncrement();
-        long seed = System.nanoTime() ^ id;
-        // Ratings cannot change during a match, so the gain for either winner is fixed now.
-        int k = (int) config.setting("elo_k");
-        int ratingA = first.rating();
-        int ratingB = second.rating();
-        Match match = new Match(id, config, seed, first, second,
-                side -> side == Side.A ? Elo.winnerGain(ratingA, ratingB, k) : Elo.winnerGain(ratingB, ratingA, k));
-        Instant startedAt = Instant.now();
-        first.seat(new Seat(match, Side.A));
-        second.seat(new Seat(match, Side.B));
-        first.send(Message.of(MessageType.MATCH_START, Long.toString(id), Side.A.name(), second.name()));
-        second.send(Message.of(MessageType.MATCH_START, Long.toString(id), Side.B.name(), first.name()));
-        matches.start(match, () -> finish(match, seed, startedAt, first, second, null));
-        LOG.info("match " + id + " started: " + first.name() + " vs " + second.name());
-        sessions.broadcastPlayers();
-    }
-
-    /** One human against the AI lord. The caller has already moved the human to IN_MATCH. */
-    @Override
-    public void startAgainstAi(Session human) {
-        long id = matchIds.getAndIncrement();
-        long seed = System.nanoTime() ^ id;
-        AiLord ai = new AiLord(config, matches.scheduler(), new Random(seed));
-        Match match = new Match(id, config, seed, human, ai);
-        ai.bind(match);
-        Instant startedAt = Instant.now();
-        human.seat(new Seat(match, Side.A));
-        human.send(Message.of(MessageType.MATCH_START, Long.toString(id), Side.A.name(), AiLord.NAME));
-        ai.start();
-        matches.start(match, () -> finish(match, seed, startedAt, human, null, ai));
-        LOG.info("match " + id + " started: " + human.name() + " vs the AI");
-        sessions.broadcastPlayers();
-    }
-
-    /**
-     * Runs once, after a match ends for any reason. Players go back to the lobby, unless they dropped (their
-     * state is then DISCONNECTED, so the compare-and-set does nothing).
-     */
-    private void finish(Match match, long seed, Instant startedAt, Session a, Session b, AiLord ai) {
-        if (ai != null) {
-            ai.stop();
-        }
-        results.save(match, seed, startedAt, a, b);
-        for (Session player : b == null ? List.of(a) : List.of(a, b)) {
-            player.seat(null);
-            player.moveTo(PlayerState.IN_MATCH, PlayerState.LOBBY);
-        }
-        sessions.broadcastPlayers();
     }
 
     private void ready(Session player) {

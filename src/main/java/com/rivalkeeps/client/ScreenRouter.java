@@ -52,7 +52,7 @@ public final class ScreenRouter extends JPanel {
                 sendCredentials(MessageType.REGISTER, name, password);
             }
         });
-        lobby = new LobbyPanel(server);
+        lobby = new LobbyPanel(server::send);
         add(login, LOGIN);
         add(lobby, LOBBY);
         cards.show(this, LOGIN);
@@ -84,7 +84,8 @@ public final class ScreenRouter extends JPanel {
                 login.reset();
                 cards.show(this, LOGIN);
             }
-            case PLAYERS, CHALLENGE_IN, CHALLENGE_UPDATE, QUEUE_STATUS -> lobby.onMessage(message);
+            case FRIENDS, FRIEND_REQUESTS, PRESENCE, CHALLENGE_IN, CHALLENGE_UPDATE, QUEUE_STATUS ->
+                lobby.onMessage(message);
             case MATCH_START -> startMatch(message);
             case MATCH_END -> {
                 if (game != null) {

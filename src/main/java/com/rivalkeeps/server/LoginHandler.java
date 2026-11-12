@@ -24,8 +24,11 @@ final class LoginHandler {
     private final SessionRegistry sessions;
     private final ChallengeService challenges;
     private final MatchmakingQueue queue;
+    private final FriendService friends;
 
-    LoginHandler(Storage storage, SessionRegistry sessions, ChallengeService challenges, MatchmakingQueue queue) {
+    LoginHandler(Storage storage, SessionRegistry sessions, ChallengeService challenges, MatchmakingQueue queue,
+            FriendService friends) {
+        this.friends = friends;
         this.storage = storage;
         this.sessions = sessions;
         this.challenges = challenges;
@@ -79,7 +82,8 @@ final class LoginHandler {
             return;
         }
         from.send(Message.of(MessageType.AUTH_OK, result.token(), name, Integer.toString(player.rating())));
-        sessions.broadcastPlayers();
+        friends.refresh(player);
+        sessions.announce(player);
     }
 
     /** Only from the lobby. The state is claimed with compare-and-set, so a challenge cannot slip in between. */
@@ -99,6 +103,6 @@ final class LoginHandler {
         queue.onDisconnect(player);
         storage.auth().logout(player.token());
         from.send(Message.of(MessageType.LOGGED_OUT));
-        sessions.broadcastPlayers();
+        sessions.announce(player);
     }
 }

@@ -35,17 +35,35 @@ class SessionRegistryTest {
     }
 
     @Test
-    void theLobbyListNamesEveryOnlinePlayer() {
+    void presenceGoesToOnlineFriendsAndNobodyElse() {
         SessionRegistry registry = new SessionRegistry();
-        RecordingSink sink = new RecordingSink();
-        registry.add("alpha", 1000, sink);
-        registry.add("bravo", 1050, new RecordingSink());
+        RecordingSink friendSink = new RecordingSink();
+        RecordingSink strangerSink = new RecordingSink();
+        Session alpha = registry.add("alpha", 1000, new RecordingSink());
+        registry.add("bravo", 1050, friendSink);
+        registry.add("carol", 990, strangerSink);
+        alpha.friends(java.util.Set.of("bravo", "dave_offline"));
 
-        registry.broadcastPlayers();
+        alpha.moveTo(PlayerState.LOBBY, PlayerState.QUEUED);
+        registry.announce(alpha);
 
-        String list = sink.of(MessageType.PLAYERS).findFirst().orElseThrow().fields().get(0);
-        assertTrue(list.contains("alpha,LOBBY,1000"));
-        assertTrue(list.contains("bravo,LOBBY,1050"));
-        assertEquals(2, list.split(";").length);
+        assertEquals(java.util.List.of("alpha", "QUEUED", "1000"),
+                friendSink.of(MessageType.PRESENCE).findFirst().orElseThrow().fields());
+        assertTrue(strangerSink.of(MessageType.PRESENCE).findAny().isEmpty(), "a non-friend sees nothing");
+    }
+
+    @Test
+    void aPlayerWhoLeftIsAnnouncedAsOffline() {
+        SessionRegistry registry = new SessionRegistry();
+        RecordingSink friendSink = new RecordingSink();
+        Session alpha = registry.add("alpha", 1000, new RecordingSink());
+        registry.add("bravo", 1050, friendSink);
+        alpha.friends(java.util.Set.of("bravo"));
+
+        registry.remove(alpha);
+        registry.announce(alpha);
+
+        assertEquals("OFFLINE", friendSink.of(MessageType.PRESENCE).findFirst().orElseThrow().fields().get(1));
+        assertEquals("OFFLINE", registry.statusOf("alpha"));
     }
 }

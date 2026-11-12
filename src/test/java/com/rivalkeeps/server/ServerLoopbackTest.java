@@ -37,7 +37,7 @@ import com.rivalkeeps.shared.SnapshotCodec;
  */
 class ServerLoopbackTest {
 
-    private static final int TIMEOUT_MS = 15_000;
+    static final int TIMEOUT_MS = 15_000;
     private static final String PASSWORD = "secret-pass";
 
     @TempDir
@@ -45,69 +45,6 @@ class ServerLoopbackTest {
 
     private Server server;
     private Storage storage;
-
-    /** A bare socket client: reads and writes protocol lines. */
-    private static final class RawClient implements AutoCloseable {
-        private final Socket socket;
-        private final BufferedReader in;
-        private final BufferedWriter out;
-        String name;
-
-        RawClient(int port) throws Exception {
-            socket = new Socket("localhost", port);
-            socket.setSoTimeout(TIMEOUT_MS);
-            in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
-            out = new BufferedWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8));
-        }
-
-        void send(Message message) throws Exception {
-            out.write(MessageCodec.encode(message));
-            out.write('\n');
-            out.flush();
-        }
-
-        void sendRaw(String line) throws Exception {
-            out.write(line);
-            out.write('\n');
-            out.flush();
-        }
-
-        Message next() throws Exception {
-            String line = in.readLine();
-            if (line == null) {
-                throw new AssertionError("server closed the connection");
-            }
-            return MessageCodec.decode(line);
-        }
-
-        /** Reads until a message of this type arrives. */
-        Message expect(MessageType type) throws Exception {
-            while (true) {
-                Message message = next();
-                if (message.type() == type) {
-                    return message;
-                }
-            }
-        }
-
-        /** Reads until a snapshot matches the test. */
-        Snapshot waitFor(Predicate<Snapshot> test) throws Exception {
-            while (true) {
-                Message message = next();
-                if (message.type() == MessageType.STATE) {
-                    Snapshot snapshot = SnapshotCodec.fromMessage(message);
-                    if (test.test(snapshot)) {
-                        return snapshot;
-                    }
-                }
-            }
-        }
-
-        @Override
-        public void close() throws Exception {
-            socket.close();
-        }
-    }
 
     @BeforeEach
     void startServer() throws Exception {

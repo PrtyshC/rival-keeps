@@ -50,7 +50,8 @@ final class MatchResults {
             if (ratings != null) {
                 a.rating(ratings.playerA());
                 b.rating(ratings.playerB());
-                sessions.broadcastPlayers();
+                sessions.announce(a);
+                sessions.announce(b);
             }
         });
     }

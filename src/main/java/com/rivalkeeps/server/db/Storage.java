@@ -73,6 +73,16 @@ public final class Storage implements AutoCloseable {
         return writes.submit(c -> new MatchDao(c, eloK).save(match));
     }
 
+    /** Runs a read on the read pool. For reader threads and lobby timers, never the match loop. */
+    public <T> T read(SqlWork<T> work) throws SQLException {
+        return reads.read(work);
+    }
+
+    /** Runs a write on the single writer thread and waits for it. Never call this from the match loop. */
+    public <T> T write(SqlWork<T> work) throws SQLException {
+        return writes.call(work);
+    }
+
     @Override
     public void close() throws SQLException {
         try {

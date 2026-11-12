@@ -57,7 +57,7 @@ public final class MatchmakingQueue {
             waiting.add(new Entry(player, clockMs.getAsLong()));
         }
         player.send(Message.of(MessageType.QUEUE_STATUS, "WAITING", "0"));
-        registry.broadcastPlayers();
+        registry.announce(player);
     }
 
     public void leave(Session player) {
@@ -70,7 +70,7 @@ public final class MatchmakingQueue {
         }
         if (removed) {
             player.send(Message.of(MessageType.QUEUE_STATUS, "CANCELLED", "0"));
-            registry.broadcastPlayers();
+            registry.announce(player);
         }
     }
 
@@ -117,9 +117,6 @@ public final class MatchmakingQueue {
         for (Entry e : stillWaiting) {
             long seconds = (now - e.joinedMs()) / 1000;
             e.session().send(Message.of(MessageType.QUEUE_STATUS, "WAITING", Long.toString(seconds)));
-        }
-        if (!pairs.isEmpty() || !aiMatches.isEmpty()) {
-            registry.broadcastPlayers();
         }
     }
 

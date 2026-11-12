@@ -1,0 +1,143 @@
+package com.rivalkeeps.server;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.net.SocketTimeoutException;
+import java.nio.file.Path;
+import java.util.List;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import com.rivalkeeps.server.db.Storage;
+import com.rivalkeeps.shared.Message;
+import com.rivalkeeps.shared.MessageType;
+
+/** The lobby over real sockets: friends, presence, and the lists the server pushes (spec Phase 8). */
+class LobbyLoopbackTest {
+
+    private static final String PASSWORD = "secret-pass";
+
+    @TempDir
+    Path dir;
+
+    private Server server;
+    private Storage storage;
+
+    @BeforeEach
+    void startServer() throws Exception {
+        storage = Storage.open(dir.resolve("lobby.db"));
+        server = new Server(0, storage.config(), storage);
+        server.start();
+    }
+
+    @AfterEach
+    void stopServer() throws Exception {
+        server.stop();
+        storage.close();
+    }
+
+    @Test
+    void twoAccountsBecomeFriendsSeeEachOtherAndDuel() throws Exception {
+        try (RawClient a = new RawClient(server.port()); RawClient b = new RawClient(server.port())) {
+            a.register("alpha", PASSWORD);
+            assertEquals("", a.expect(MessageType.FRIENDS).fields().get(0), "a new account has no friends");
+            b.register("bravo", PASSWORD);
+
+            a.send(Message.of(MessageType.FRIEND_REQUEST, "bravo"));
+            assertEquals("alpha", lastRequests(b), "the request reaches bravo at once");
+            a.send(Message.of(MessageType.FRIEND_REQUEST, "bravo"));
+            assertEquals("ALREADY_SENT", a.expect(MessageType.ERROR).fields().get(0));
+
+            b.send(Message.of(MessageType.FRIEND_ACCEPT, "alpha"));
+            assertEquals("alpha,LOBBY,1000", nonEmptyFriends(b));
+            assertEquals("bravo,LOBBY,1000", nonEmptyFriends(a));
+
+            a.send(Message.of(MessageType.QUEUE_JOIN));
+            assertEquals(List.of("alpha", "QUEUED", "1000"), b.expect(MessageType.PRESENCE).fields());
+            a.send(Message.of(MessageType.QUEUE_LEAVE));
+            assertEquals("LOBBY", b.expect(MessageType.PRESENCE).fields().get(1));
+
+            a.send(Message.of(MessageType.CHALLENGE, "bravo"));
+            String id = b.expect(MessageType.CHALLENGE_IN).fields().get(0);
+            b.send(Message.of(MessageType.CHALLENGE_ACCEPT, id));
+            assertEquals("bravo", a.expect(MessageType.MATCH_START).fields().get(2));
+        }
+    }
+
+    @Test
+    void aFriendGoingOfflineIsPushedAndAStrangerSeesNothing() throws Exception {
+        try (RawClient a = new RawClient(server.port()); RawClient b = new RawClient(server.port());
+                RawClient stranger = new RawClient(server.port())) {
+            a.register("alpha", PASSWORD);
+            b.register("bravo", PASSWORD);
+            stranger.register("carol", PASSWORD);
+            stranger.expect(MessageType.FRIEND_REQUESTS);
+            a.send(Message.of(MessageType.FRIEND_REQUEST, "bravo"));
+            lastRequests(b);
+            b.send(Message.of(MessageType.FRIEND_ACCEPT, "alpha"));
+            nonEmptyFriends(a);
+
+            b.close();
+            assertEquals(List.of("bravo", "OFFLINE", "1000"), a.expect(MessageType.PRESENCE).fields());
+            assertTrue(hearsNothing(stranger), "carol is nobody's friend, so she is told nothing");
+        }
+    }
+
+    @Test
+    void theFriendsListSurvivesALogoutAndShowsOfflineFriends() throws Exception {
+        try (RawClient a = new RawClient(server.port())) {
+            try (RawClient b = new RawClient(server.port())) {
+                a.register("alpha", PASSWORD);
+                b.register("bravo", PASSWORD);
+                a.send(Message.of(MessageType.FRIEND_REQUEST, "bravo"));
+                lastRequests(b);
+                b.send(Message.of(MessageType.FRIEND_ACCEPT, "alpha"));
+                nonEmptyFriends(a);
+            }
+            a.expect(MessageType.PRESENCE);
+            a.send(Message.of(MessageType.LOGOUT));
+            a.expect(MessageType.LOGGED_OUT);
+            a.send(Message.of(MessageType.LOGIN, "alpha", com.rivalkeeps.shared.MessageCodec.encodeText(PASSWORD)));
+            assertEquals("bravo,OFFLINE,1000", a.expect(MessageType.FRIENDS).fields().get(0));
+
+            a.send(Message.of(MessageType.FRIEND_REMOVE, "bravo"));
+            assertEquals("", a.expect(MessageType.FRIENDS).fields().get(0));
+            a.send(Message.of(MessageType.FRIEND_REMOVE, "bravo"));
+            assertEquals("NOT_FRIENDS", a.expect(MessageType.ERROR).fields().get(0));
+        }
+    }
+
+    /** Reads until a FRIEND_REQUESTS that is not empty arrives, and returns its list. */
+    private static String lastRequests(RawClient client) throws Exception {
+        while (true) {
+            String list = client.expect(MessageType.FRIEND_REQUESTS).fields().get(0);
+            if (!list.isEmpty()) {
+                return list;
+            }
+        }
+    }
+
+    private static String nonEmptyFriends(RawClient client) throws Exception {
+        while (true) {
+            String list = client.expect(MessageType.FRIENDS).fields().get(0);
+            if (!list.isEmpty()) {
+                return list;
+            }
+        }
+    }
+
+    /** True when the server sends this client nothing for a short while. */
+    private static boolean hearsNothing(RawClient client) throws Exception {
+        client.timeout(400);
+        try {
+            client.next();
+            return false;
+        } catch (SocketTimeoutException expected) {
+            return true;
+        }
+    }
+}
