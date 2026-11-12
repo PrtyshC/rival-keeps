@@ -17,6 +17,10 @@ final class MeteorFall {
         return buyer;
     }
 
+    long remainingMs() {
+        return remainingMs;
+    }
+
     void advance(long dt) {
         remainingMs -= dt;
     }

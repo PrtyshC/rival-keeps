@@ -25,10 +25,12 @@ final class LoginHandler {
     private final ChallengeService challenges;
     private final MatchmakingQueue queue;
     private final FriendService friends;
+    private final Reconnects reconnects;
 
     LoginHandler(Storage storage, SessionRegistry sessions, ChallengeService challenges, MatchmakingQueue queue,
-            FriendService friends) {
+            FriendService friends, Reconnects reconnects) {
         this.friends = friends;
+        this.reconnects = reconnects;
         this.storage = storage;
         this.sessions = sessions;
         this.challenges = challenges;
@@ -72,7 +74,12 @@ final class LoginHandler {
         Session player = sessions.add(result.user(), result.token(), from);
         if (player == null) {
             storage.auth().logout(result.token());
-            from.send(Message.of(MessageType.AUTH_FAIL, "ALREADY_ONLINE"));
+            // A player who dropped out of a match and logs in again takes their seat back (spec 8.5).
+            Session existing = sessions.find(name);
+            if (existing == null || existing.state() != PlayerState.DISCONNECTED
+                    || !reconnects.attach(from, existing)) {
+                from.send(Message.of(MessageType.AUTH_FAIL, "ALREADY_ONLINE"));
+            }
             return;
         }
         if (!from.bindSession(player)) {
@@ -98,6 +105,7 @@ final class LoginHandler {
             return;
         }
         from.unbindSession();
+        player.detach(from);
         sessions.remove(player);
         challenges.cancelFor(player);
         queue.onDisconnect(player);

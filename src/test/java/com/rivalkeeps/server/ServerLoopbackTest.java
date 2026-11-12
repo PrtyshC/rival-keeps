@@ -55,6 +55,8 @@ class ServerLoopbackTest {
         settings.put("start_gold", 500.0);
         // A lone player waits 1 s, not 15 s, for the AI, so the test stays quick.
         settings.put("ai_wait_ms", 1000.0);
+        // A player who drops gets 1 s to come back, not 60 s.
+        settings.put("reconnect_ms", 1000.0);
         server = new Server(0, new GameConfig(seeded.troops(), seeded.towers(), seeded.upgrades(),
                 seeded.powers(), settings, seeded.drops()), storage);
         server.start();
@@ -143,6 +145,7 @@ class ServerLoopbackTest {
                 b.send(Message.of(MessageType.READY, matchId));
                 b.waitFor(s -> s.tick() > 0);
             }
+            assertEquals("DISCONNECT", b.expect(MessageType.PAUSED).fields().get(0), "the match pauses first");
             Message end = b.expect(MessageType.MATCH_END);
             assertEquals("A", end.fields().get(0));
             assertEquals("DISCONNECT", end.fields().get(1));

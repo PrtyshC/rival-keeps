@@ -33,6 +33,10 @@ final class MatchResults {
      */
     void save(Match match, long seed, Instant startedAt, Session a, Session b) {
         Match.Outcome outcome = match.outcome();
+        if (outcome.endReason().equals("CANCELLED")) {
+            // The match never started, so there is nothing worth a row in the history.
+            return;
+        }
         long userA = a.userId();
         long userB = b == null ? storage.botUserId() : b.userId();
         Long winner = outcome.winner() == null ? null : outcome.winner() == Side.A ? userA : userB;

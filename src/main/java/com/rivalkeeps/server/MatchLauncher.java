@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 import java.util.logging.Logger;
 
 import com.rivalkeeps.server.ai.AiLord;
@@ -25,6 +26,7 @@ final class MatchLauncher implements MatchStarter {
     private final MatchManager matches;
     private final SessionRegistry sessions;
     private final MatchResults results;
+    private volatile Consumer<Session> afterMatch = player -> { };
     private final AtomicLong matchIds = new AtomicLong(1);
 
     MatchLauncher(GameConfig config, MatchManager matches, SessionRegistry sessions, MatchResults results) {
@@ -32,6 +34,11 @@ final class MatchLauncher implements MatchStarter {
         this.matches = matches;
         this.sessions = sessions;
         this.results = results;
+    }
+
+    /** What to do with each player when their match ends. Set once, before any match starts. */
+    void afterMatch(Consumer<Session> handler) {
+        this.afterMatch = handler;
     }
 
     /** Two humans. The caller has already moved both to IN_MATCH. The first player plays side A. */
@@ -79,19 +86,14 @@ final class MatchLauncher implements MatchStarter {
                 seat.opponent());
     }
 
-    /**
-     * Runs once, after a match ends for any reason. Players go back to the lobby, unless they dropped (their
-     * state is then DISCONNECTED, so the compare-and-set does nothing).
-     */
+    /** Runs once, after a match ends for any reason, on a tick thread and outside the match lock. */
     private void finish(Match match, long seed, Instant startedAt, Session a, Session b, AiLord ai) {
         if (ai != null) {
             ai.stop();
         }
         results.save(match, seed, startedAt, a, b);
         for (Session player : b == null ? List.of(a) : List.of(a, b)) {
-            player.seat(null);
-            player.moveTo(PlayerState.IN_MATCH, PlayerState.LOBBY);
-            sessions.announce(player);
+            afterMatch.accept(player);
         }
     }
 }

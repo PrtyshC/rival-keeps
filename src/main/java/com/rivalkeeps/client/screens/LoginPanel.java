@@ -83,6 +83,7 @@ public final class LoginPanel extends JPanel {
             case "NAME_TAKEN" -> "That name is already registered. Log in, or pick another name.";
             case "BAD_CREDENTIALS" -> "Wrong name or password.";
             case "ALREADY_ONLINE" -> "That account is logged in somewhere else right now.";
+            case "SESSION_EXPIRED" -> "Your session ended while you were away. Log in again.";
             case "SERVER_ERROR" -> "The server could not check the account. Try again.";
             default -> code;
         });

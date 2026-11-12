@@ -140,8 +140,8 @@ public final class GamePanel extends JPanel {
 
     private void showError(Message message) {
         LOG.warning("server error: " + String.join(" ", message.fields()));
-        if (message.fields().get(0).equals("DISCONNECTED")) {
-            battle.connectionLost();
+        if (message.fields().get(0).equals("RECONNECTING")) {
+            battle.reconnecting();
             return;
         }
         String text = message.fields().size() > 1 ? message.fields().get(1) : message.fields().get(0);

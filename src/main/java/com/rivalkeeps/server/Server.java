@@ -3,6 +3,8 @@ package com.rivalkeeps.server;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -38,10 +40,12 @@ public final class Server implements ClientConnection.Listener {
     private final SessionRegistry sessions = new SessionRegistry();
     private final ChallengeService challenges;
     private final MatchmakingQueue queue;
-    private final Storage storage;
     private final LoginHandler logins;
     private final FriendService friends;
     private final StatsService statistics;
+    private final Reconnects reconnects;
+    private final Set<ClientConnection> connections = ConcurrentHashMap.newKeySet();
+    private final long heartbeatTimeoutMs;
     private final ScheduledExecutorService lobbyTimers;
     private volatile ServerSocket listenSocket;
     private volatile boolean running;
@@ -49,20 +53,22 @@ public final class Server implements ClientConnection.Listener {
     public Server(int port, GameConfig config, Storage storage) {
         this.requestedPort = port;
         this.config = config;
-        this.storage = storage;
         this.matches = new MatchManager(Runtime.getRuntime().availableProcessors(), stats);
         this.lobbyTimers = Executors.newSingleThreadScheduledExecutor(task -> {
             Thread thread = new Thread(task, "lobby-timers");
             thread.setDaemon(true);
             return thread;
         });
-        MatchStarter launcher = new MatchLauncher(config, matches, sessions, new MatchResults(storage, sessions));
+        MatchLauncher launcher = new MatchLauncher(config, matches, sessions, new MatchResults(storage, sessions));
         this.challenges = new ChallengeService(sessions, launcher, lobbyTimers,
                 (long) config.setting("challenge_expiry_ms"));
         this.queue = new MatchmakingQueue(sessions, launcher, config, () -> System.nanoTime() / 1_000_000L);
         this.friends = new FriendService(storage, sessions);
         this.statistics = new StatsService(storage);
-        this.logins = new LoginHandler(storage, sessions, challenges, queue, friends);
+        this.reconnects = new Reconnects(storage, sessions, challenges, queue, friends);
+        this.logins = new LoginHandler(storage, sessions, challenges, queue, friends, reconnects);
+        this.heartbeatTimeoutMs = (long) config.setting("heartbeat_timeout_ms");
+        launcher.afterMatch(reconnects::matchOver);
     }
 
     /** Binds the port and starts the acceptor. Port 0 picks any free port (used by the tests). */
@@ -72,6 +78,7 @@ public final class Server implements ClientConnection.Listener {
         Thread acceptor = new Thread(this::acceptLoop, "acceptor");
         acceptor.start();
         repeat(queue::tick, QUEUE_TICK_MS);
+        repeat(this::dropSilentClients, QUEUE_TICK_MS);
         repeat(() -> LOG.info(stats.summaryAndReset(matches.activeMatches())),
                 (long) config.setting("stats_log_ms"));
     }
@@ -107,11 +114,26 @@ public final class Server implements ClientConnection.Listener {
             try {
                 Socket socket = listenSocket.accept();
                 socket.setTcpNoDelay(true);
-                new ClientConnection(socket, this).start();
+                ClientConnection connection = new ClientConnection(socket, this);
+                connections.add(connection);
+                connection.start();
             } catch (IOException e) {
                 if (running) {
                     LOG.log(Level.WARNING, "accept failed", e);
                 }
+            }
+        }
+    }
+
+    /**
+     * A client that has said nothing for the heartbeat timeout is treated as gone, even if its socket still
+     * looks open (spec 8.5). Clients send PING every 5 s, so a healthy one is never silent this long.
+     */
+    private void dropSilentClients() {
+        for (ClientConnection connection : connections) {
+            if (connection.silentMs() > heartbeatTimeoutMs) {
+                LOG.info("a client was silent for " + connection.silentMs() + " ms; closing it");
+                connection.close();
             }
         }
     }
@@ -130,6 +152,8 @@ public final class Server implements ClientConnection.Listener {
     private void route(ClientConnection from, Message message) {
         switch (message.type()) {
             case HELLO -> hello(from, message);
+            case PING -> from.send(Message.of(MessageType.PONG));
+            case RECONNECT -> reconnects.reconnect(from, field(message, 0));
             case REGISTER -> logins.register(from, message);
             case LOGIN -> logins.login(from, message);
             case LOGOUT -> logins.logout(from);
@@ -178,24 +202,14 @@ public final class Server implements ClientConnection.Listener {
 
     @Override
     public void onClosed(ClientConnection who) {
+        connections.remove(who);
         Session gone = who.dropSession();
         if (gone == null) {
             LOG.fine("a client disconnected before logging in");
             return;
         }
-        gone.disconnected();
-        sessions.remove(gone);
-        storage.auth().logout(gone.token());
-        challenges.cancelFor(gone);
-        queue.onDisconnect(gone);
-        Seat seat = gone.seat();
-        if (seat == null) {
-            LOG.info(gone.name() + " left the lobby");
-        } else {
-            LOG.info("match " + seat.match().id() + ": " + gone.name() + " disconnected");
-            seat.match().abandon(seat.side());
-        }
-        sessions.announce(gone);
+        LOG.info(gone.name() + " disconnected" + (gone.seat() == null ? "" : " during a match"));
+        reconnects.dropped(gone, who);
     }
 
     private void hello(ClientConnection from, Message message) {

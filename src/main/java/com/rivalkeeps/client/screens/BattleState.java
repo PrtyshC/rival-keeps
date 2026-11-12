@@ -34,6 +34,8 @@ public final class BattleState {
     private int bestStreak;
     private long minigameGold;
     private long elapsedMs;
+    private boolean reconnecting;
+    private long pausedUntilMs;
     private String opponent = "";
     private int myWinsBefore = -1;
     private int theirWinsBefore;
@@ -63,6 +65,12 @@ public final class BattleState {
             case ITEM_GONE -> items.gone(Long.parseLong(f.get(0)));
             case EVENT -> event(f, nowMs);
             case MATCH_END -> endMatch(f, mySide);
+            case PAUSED -> {
+                // Fields: reason, ms left before the absent player forfeits. Sent again every second.
+                pausedUntilMs = nowMs + Long.parseLong(f.get(1));
+                minigame.pause();
+            }
+            case RESUMED -> pausedUntilMs = 0;
             case STATS -> {
                 if (f.get(0).equals(opponent)) {
                     myWinsBefore = Integer.parseInt(f.get(7));
@@ -85,10 +93,10 @@ public final class BattleState {
         countdownText = null;
     }
 
-    /** The server connection dropped. The card says so and the match cannot continue. */
-    public void connectionLost() {
-        endHeadline = "Connection lost";
-        endLines = List.of("Connection lost", "Restart the client to play again.");
+    /** The connection dropped and is being re-made. A new battle screen replaces this one when it is back. */
+    public void reconnecting() {
+        reconnecting = true;
+        minigame.pause();
     }
 
     /** The key for one arrow (U, D, L or R). Returns the SEQ_SUBMIT to send, or null. */
@@ -109,6 +117,13 @@ public final class BattleState {
     public Hud.Banner banner(long nowMs) {
         if (endHeadline != null) {
             return null;
+        }
+        if (reconnecting) {
+            return new Hud.Banner("Reconnecting...", true);
+        }
+        if (pausedUntilMs > 0) {
+            long seconds = Math.max(0, (pausedUntilMs - nowMs + 999) / 1000);
+            return new Hud.Banner("Paused: a player dropped (" + seconds + " s)", true);
         }
         if (countdownText != null) {
             return new Hud.Banner(countdownText, false);

@@ -53,6 +53,8 @@ INSERT OR IGNORE INTO game_settings VALUES ('overtime_start_ms', '360000');
 INSERT OR IGNORE INTO game_settings VALUES ('overtime_multiplier', '2');
 INSERT OR IGNORE INTO game_settings VALUES ('afk_ms', '90000');
 INSERT OR IGNORE INTO game_settings VALUES ('reconnect_ms', '60000');
+INSERT OR IGNORE INTO game_settings VALUES ('heartbeat_timeout_ms', '15000');
+INSERT OR IGNORE INTO game_settings VALUES ('ready_timeout_ms', '15000');
 INSERT OR IGNORE INTO game_settings VALUES ('challenge_expiry_ms', '30000');
 INSERT OR IGNORE INTO game_settings VALUES ('troop_cap', '40');
 INSERT OR IGNORE INTO game_settings VALUES ('queue_max', '10');

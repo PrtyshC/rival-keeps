@@ -8,6 +8,7 @@ import java.util.SplittableRandom;
 
 import com.rivalkeeps.shared.GameConfig;
 import com.rivalkeeps.shared.Message;
+import com.rivalkeeps.shared.MessageType;
 import com.rivalkeeps.shared.PowerType;
 import com.rivalkeeps.shared.Side;
 import com.rivalkeeps.shared.TowerType;
@@ -179,6 +180,28 @@ public final class MatchState {
 
     public ActionResult surrender(Side side) {
         return Actions.surrender(this, side);
+    }
+
+    /**
+     * Ends the match because a player is gone (AFK or disconnected) and the other side wins. A null loser
+     * means both are gone, which is a draw.
+     */
+    public void forfeit(Side loser, EndReason reason) {
+        endMatch(loser == null ? null : loser.opponent(), reason);
+    }
+
+    /** Gives one side a fresh sequence. Used after a pause, when the old one's clock has run on. */
+    public void restartMinigame(Side side) {
+        minigames[side.ordinal()].begin(this);
+    }
+
+    /** Re-sends what a reconnected client cannot see in a snapshot: its items, and a meteor in flight. */
+    public void resync(Side side) {
+        items.resend(this, side);
+        if (meteor != null) {
+            tell(side, Message.of(MessageType.EVENT, "METEOR_START", meteor.buyer().opponent().name(),
+                    Long.toString(meteor.remainingMs())));
+        }
     }
 
     // ---- match clock and outbox, used by Match ----

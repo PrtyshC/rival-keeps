@@ -1,10 +1,10 @@
 package com.rivalkeeps.server;
 
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.ToIntFunction;
@@ -12,6 +12,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import com.rivalkeeps.server.sim.ActionResult;
+import com.rivalkeeps.server.sim.EndReason;
 import com.rivalkeeps.server.sim.MatchState;
 import com.rivalkeeps.server.sim.Notice;
 import com.rivalkeeps.server.sim.Simulation;
@@ -24,27 +25,18 @@ import com.rivalkeeps.shared.SnapshotCodec;
 /**
  * One two-player game on the server (plan 8.2). Each tick it applies the queued player requests, runs the
  * simulation one step, and builds one snapshot per player. Requests arrive from reader threads into a
- * queue, so they never wait on the lock. Messages are sent only after the lock is released.
+ * queue, so they never wait on the lock. Messages are sent only after the lock is released. A match whose
+ * player dropped pauses (it keeps ticking, but nothing advances) until they return or the window closes.
  */
 public final class Match {
 
     private static final Logger LOG = Logger.getLogger(Match.class.getName());
-
-    private enum Phase { WAITING_READY, COUNTDOWN, RUNNING, ENDED }
 
     private record Submitted(Side side, PlayerAction action) {
     }
 
     private record Outgoing(Side to, Message message) {
     }
-
-    private final long id;
-    private final long tickMs;
-    private final MatchState state;
-    private final Map<Side, MessageSink> sinks;
-    private final ToIntFunction<Side> gainFor;
-    private final ConcurrentLinkedQueue<Submitted> requests = new ConcurrentLinkedQueue<>();
-    private final ReentrantLock lock = new ReentrantLock();
 
     /** What the match ended with. Read once, by the server, after the last tick. */
     public record Outcome(Side winner, String endReason, long durationMs, List<MatchEvent> events,
@@ -55,18 +47,24 @@ public final class Match {
         }
     }
 
+    private final long id;
+    private final long tickMs;
+    private final MatchState state;
+    private final Map<Side, MessageSink> sinks;
+    private final ToIntFunction<Side> gainFor;
+    private final ConcurrentLinkedQueue<Submitted> requests = new ConcurrentLinkedQueue<>();
+    private final ReentrantLock lock = new ReentrantLock();
+
     // Everything below is guarded by lock.
-    private final EnumSet<Side> ready = EnumSet.noneOf(Side.class);
+    private final StartGate gate;
+    private final Attendance attendance;
     private final Map<Long, Double> lastX = new HashMap<>();
-    private Phase phase = Phase.WAITING_READY;
     private final List<String> logLines = new ArrayList<>();
     private final List<MatchEvent> events = new ArrayList<>();
     private final int[] bestStreak = new int[Side.values().length];
-    private Side abandonedBy;
+    private boolean over;
     private Side winnerSide;
     private String endReason;
-    private double countdownLeftMs;
-    private long shownSeconds;
 
     public Match(long id, GameConfig config, long seed, MessageSink sideA, MessageSink sideB) {
         this(id, config, seed, sideA, sideB, side -> 0);
@@ -82,8 +80,9 @@ public final class Match {
         this.tickMs = (long) config.setting("tick_ms");
         this.state = new MatchState(config, seed, (long) config.setting("start_gold"));
         this.sinks = Map.of(Side.A, sideA, Side.B, sideB);
-        this.countdownLeftMs = config.setting("countdown_ms");
         this.gainFor = gainFor;
+        this.gate = new StartGate(config.setting("countdown_ms"), (long) config.setting("ready_timeout_ms"));
+        this.attendance = new Attendance((long) config.setting("reconnect_ms"), (long) config.setting("afk_ms"));
     }
 
     /** The result of a finished match. Call it only after tick has returned true. */
@@ -112,23 +111,23 @@ public final class Match {
 
     /** Called from a reader thread when a client says its battle screen is loaded. */
     public void onReady(Side side) {
-        lock.lock();
-        try {
-            if (phase == Phase.WAITING_READY) {
-                ready.add(side);
-            }
-        } finally {
-            lock.unlock();
-        }
+        locked(() -> gate.ready(side));
     }
 
-    /** Called when a player's connection drops. The other player gets a DISCONNECT result on the next tick. */
-    public void abandon(Side side) {
+    /** Called when a player's connection drops. The match pauses on its next tick. */
+    public void leave(Side side) {
+        locked(() -> attendance.leave(side));
+    }
+
+    /** Called when a player is back on a new connection. The match resumes once nobody is away. */
+    public void rejoin(Side side) {
+        locked(() -> attendance.rejoin(side));
+    }
+
+    private void locked(Runnable change) {
         lock.lock();
         try {
-            if (abandonedBy == null) {
-                abandonedBy = side;
-            }
+            change.run();
         } finally {
             lock.unlock();
         }
@@ -142,20 +141,21 @@ public final class Match {
         List<Outgoing> out = new ArrayList<>();
         List<String> lines;
         RuntimeException failure = null;
-        boolean over;
+        boolean ended;
         lock.lock();
         try {
             state.observeWallClock(System.nanoTime());
-            over = advance(out);
+            ended = advance(out);
         } catch (RuntimeException e) {
             failure = e;
-            phase = Phase.ENDED;
             over = true;
+            ended = true;
             endReason = "ERROR";
             // Both players get an end, so a crash shows as a result rather than a frozen screen.
             sendEnd(out, null, "ERROR");
         } finally {
-            lines = takeLog();
+            lines = new ArrayList<>(logLines);
+            logLines.clear();
             lock.unlock();
         }
         // File and console writes happen here, after the lock is released.
@@ -166,7 +166,7 @@ public final class Match {
         for (Outgoing o : out) {
             sinks.get(o.to()).send(o.message());
         }
-        return over;
+        return ended;
     }
 
     /** Caller holds the lock. Keeps a line to write once the lock is released. */
@@ -174,65 +174,86 @@ public final class Match {
         logLines.add(line);
     }
 
-    /** Caller holds the lock. Hands over the waiting log lines and clears them. */
-    private List<String> takeLog() {
-        List<String> out = new ArrayList<>(logLines);
-        logLines.clear();
-        return out;
-    }
-
     /** Caller holds the lock. Fills out with the messages to send and returns true when the match is over. */
     private boolean advance(List<Outgoing> out) {
-        if (phase == Phase.ENDED) {
+        if (over) {
             return true;
         }
-        if (abandonedBy != null) {
-            endAbandoned(out);
-            return true;
-        }
-        if (phase != Phase.RUNNING) {
-            rejectRequestsNotStarted(out);
-        }
-        switch (phase) {
-            case WAITING_READY -> {
-                if (ready.size() == Side.values().length) {
-                    startCountdown(out);
-                }
+        if (attendance.anyAway()) {
+            waitForReturn(out);
+        } else {
+            welcomeBack(out);
+            if (gate.isOpen()) {
+                runOneTick(out);
+            } else {
+                reject(out, "NOT_STARTED", "the match has not started yet");
+                waitAtGate(out);
             }
-            case COUNTDOWN -> countDown(out);
-            case RUNNING -> {
-                return runOneTick(out);
+        }
+        return finishIfEnded(out);
+    }
+
+    /**
+     * Somebody's connection is down. Nothing advances; both players hear how long is left once a second.
+     * When the reconnect window closes, the first player who left forfeits.
+     */
+    private void waitForReturn(List<Outgoing> out) {
+        long leftMs = attendance.pause();
+        if (attendance.secondJustStarted(tickMs)) {
+            broadcast(out, Message.of(MessageType.PAUSED, "DISCONNECT", Long.toString(leftMs)));
+        }
+        reject(out, "PAUSED", "the match is paused");
+        Side loser = attendance.waitOneTick(tickMs);
+        if (loser != null) {
+            log("match " + id + ": side " + loser + " did not come back in time");
+            state.forfeit(loser, EndReason.DISCONNECT);
+        }
+    }
+
+    /**
+     * Everybody is here. A pause ends, and anyone on a new connection gets what a snapshot does not carry.
+     * Sequences restart after a pause, because their time limits ran on while the match stood still.
+     */
+    private void welcomeBack(List<Outgoing> out) {
+        Set<Side> back = attendance.takeBack();
+        boolean resumed = attendance.resume();
+        if (resumed) {
+            log("match " + id + ": resumed");
+            broadcast(out, Message.of(MessageType.RESUMED, "RECONNECTED"));
+        }
+        if (!gate.isOpen()) {
+            return;
+        }
+        for (Side side : Side.values()) {
+            if (back.contains(side)) {
+                state.resync(side);
+            }
+            if (resumed || back.contains(side)) {
+                state.restartMinigame(side);
+            }
+        }
+    }
+
+    /** Before the start: wait for both READYs, then count down. A wait that times out cancels the match. */
+    private void waitAtGate(List<Outgoing> out) {
+        switch (gate.tick(tickMs)) {
+            case SHOW_SECONDS -> broadcast(out, Message.of(MessageType.COUNTDOWN, Long.toString(gate.seconds())));
+            case OPENED -> {
+                log("match " + id + ": running");
+                state.startMinigames();
+            }
+            case TIMED_OUT -> {
+                log("match " + id + ": cancelled, a player was not ready in time");
+                state.forfeit(null, EndReason.CANCELLED);
             }
             default -> {
             }
         }
-        return false;
     }
 
-    private void startCountdown(List<Outgoing> out) {
-        log("match " + id + ": both players ready, countdown started");
-        phase = Phase.COUNTDOWN;
-        shownSeconds = seconds(countdownLeftMs);
-        broadcast(out, Message.of(MessageType.COUNTDOWN, Long.toString(shownSeconds)));
-    }
-
-    private void countDown(List<Outgoing> out) {
-        countdownLeftMs -= tickMs;
-        if (countdownLeftMs <= 0) {
-            phase = Phase.RUNNING;
-            log("match " + id + ": running");
-            state.startMinigames();
-            return;
-        }
-        long secondsLeft = seconds(countdownLeftMs);
-        if (secondsLeft != shownSeconds) {
-            shownSeconds = secondsLeft;
-            broadcast(out, Message.of(MessageType.COUNTDOWN, Long.toString(secondsLeft)));
-        }
-    }
-
-    private boolean runOneTick(List<Outgoing> out) {
+    private void runOneTick(List<Outgoing> out) {
         for (Submitted request = requests.poll(); request != null; request = requests.poll()) {
+            attendance.played(request.side());
             ActionResult result = request.action().applyTo(state, request.side());
             log("match " + id + " " + request.side() + " " + request.action() + " -> " + result
                     + " at " + state.elapsedMs() + " ms");
@@ -245,6 +266,11 @@ public final class Match {
                 events.add(event);
             }
         }
+        Set<Side> idle = attendance.idleTooLong(tickMs);
+        if (!idle.isEmpty()) {
+            // Both silent at once is a draw; one silent player forfeits (spec 3.5).
+            state.forfeit(idle.size() > 1 ? null : idle.iterator().next(), EndReason.AFK);
+        }
         Simulation.step(state, tickMs);
         for (Notice notice : state.drainNotices()) {
             out.add(new Outgoing(notice.to(), notice.message()));
@@ -255,27 +281,20 @@ public final class Match {
         }
         lastX.clear();
         lastX.putAll(SnapshotBuilder.positions(state));
-        if (state.isEnded()) {
-            phase = Phase.ENDED;
-            winnerSide = state.winner();
-            endReason = state.endReason().name();
-            String winner = winnerSide == null ? "DRAW" : winnerSide.name();
-            log("match " + id + " ended: winner " + winner + ", reason " + endReason
-                    + ", match time " + state.elapsedMs() + " ms, ticks " + state.tick());
-            sendEnd(out, winnerSide, endReason);
-            return true;
-        }
-        return false;
     }
 
-    private void endAbandoned(List<Outgoing> out) {
-        phase = Phase.ENDED;
-        Side remaining = abandonedBy.opponent();
-        winnerSide = remaining;
-        endReason = "DISCONNECT";
-        log("match " + id + " ended: side " + abandonedBy + " left, " + remaining + " wins");
-        // The player who left has no connection to tell, so only the remaining player gets the result.
-        out.add(new Outgoing(remaining, MatchMessages.end(remaining, remaining, endReason, gainFor)));
+    /** Caller holds the lock. Once the rules say the match is over, both players are told, exactly once. */
+    private boolean finishIfEnded(List<Outgoing> out) {
+        if (!state.isEnded()) {
+            return false;
+        }
+        over = true;
+        winnerSide = state.winner();
+        endReason = state.endReason().name();
+        log("match " + id + " ended: winner " + (winnerSide == null ? "DRAW" : winnerSide.name()) + ", reason "
+                + endReason + ", match time " + state.elapsedMs() + " ms, ticks " + state.tick());
+        sendEnd(out, winnerSide, endReason);
+        return true;
     }
 
     /** Each player gets the same result with their own rating change: +gain for the winner, -gain for the other. */
@@ -285,10 +304,10 @@ public final class Match {
         }
     }
 
-    private void rejectRequestsNotStarted(List<Outgoing> out) {
+    /** Refuses every waiting request with one reason: the match is not running right now. */
+    private void reject(List<Outgoing> out, String code, String text) {
         for (Submitted request = requests.poll(); request != null; request = requests.poll()) {
-            out.add(new Outgoing(request.side(), Message.of(MessageType.ERROR, "NOT_STARTED",
-                    "the match has not started yet")));
+            out.add(new Outgoing(request.side(), Message.of(MessageType.ERROR, code, text)));
         }
     }
 
@@ -296,9 +315,5 @@ public final class Match {
         for (Side side : Side.values()) {
             out.add(new Outgoing(side, message));
         }
-    }
-
-    private static long seconds(double ms) {
-        return (long) Math.ceil(ms / 1000.0);
     }
 }

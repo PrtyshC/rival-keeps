@@ -2,6 +2,7 @@ package com.rivalkeeps.client;
 
 import java.awt.CardLayout;
 import java.awt.Dimension;
+import java.io.IOException;
 
 import javax.swing.JPanel;
 import javax.swing.Timer;
@@ -73,16 +74,23 @@ public final class ScreenRouter extends JPanel {
     private void route(Message message) {
         switch (message.type()) {
             case AUTH_OK -> {
-                // Fields: token, name, rating. The token is kept by the server for a later reconnect (Phase 10).
+                // Fields: token, name, rating. The token lets the connection rejoin by itself if it drops.
+                // After a reconnect this arrives again, so any battle screen still up is put away first.
+                server.token(message.fields().get(0));
+                cancelReturnToLobby();
+                removeGame();
                 loggedIn = true;
                 lobby.showLoggedIn(message.fields().get(1), Integer.parseInt(message.fields().get(2)));
                 cards.show(this, LOBBY);
             }
-            case AUTH_FAIL -> login.showRefusal(message.fields().get(0));
+            case AUTH_FAIL -> {
+                // Also the answer to a reconnect whose session has ended, so the login card comes back.
+                toLogin();
+                login.showRefusal(message.fields().get(0));
+            }
             case LOGGED_OUT -> {
-                loggedIn = false;
+                toLogin();
                 login.reset();
-                cards.show(this, LOGIN);
             }
             case FRIENDS, FRIEND_REQUESTS, PRESENCE, CHALLENGE_IN, CHALLENGE_UPDATE, QUEUE_STATUS,
                     LEADERBOARD -> lobby.onMessage(message);
@@ -111,20 +119,41 @@ public final class ScreenRouter extends JPanel {
 
     /** The password is Base64 on the wire, so it cannot break the '|' field separator (spec 7.1). */
     private void sendCredentials(MessageType type, String name, String password) {
+        if (!server.isOpen()) {
+            // The connection was lost earlier. Logging in again starts with a new socket.
+            try {
+                server.reopen();
+            } catch (IOException e) {
+                login.showMessage("The server cannot be reached. Try again in a moment.");
+                return;
+            }
+        }
         server.send(Message.of(type, name, MessageCodec.encodeText(password)));
     }
 
-    /** An error belongs to whichever screen is up. A lost connection is shown on the lobby or login screen. */
+    /** Back to the login card, with no session: nothing to reconnect to and no battle on screen. */
+    private void toLogin() {
+        server.token(null);
+        loggedIn = false;
+        cancelReturnToLobby();
+        removeGame();
+        cards.show(this, LOGIN);
+    }
+
+    /** An error belongs to whichever screen is up. Losing the server for good goes back to the login card. */
     private void routeError(Message message) {
-        if (game != null) {
+        String code = message.fields().get(0);
+        String text = message.fields().size() > 1 ? message.fields().get(1) : code;
+        if (code.equals("DISCONNECTED")) {
+            toLogin();
+            login.showMessage("Lost the connection to the server. Log in again to continue.");
+        } else if (game != null) {
             game.onMessage(message);
-            return;
+        } else if (!loggedIn) {
+            login.showMessage(text);
+        } else {
+            lobby.onMessage(message);
         }
-        if (!loggedIn) {
-            login.showMessage(message.fields().size() > 1 ? message.fields().get(1) : message.fields().get(0));
-            return;
-        }
-        lobby.onMessage(message);
     }
 
     private void startMatch(Message message) {

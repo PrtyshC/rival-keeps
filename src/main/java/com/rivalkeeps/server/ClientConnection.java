@@ -41,6 +41,7 @@ public final class ClientConnection implements MessageSink {
     // Guarded by this. Login and a drop can race on different threads, so both go through these methods.
     private Session session;
     private boolean dropped;
+    private volatile long lastHeardNanos = System.nanoTime();
 
     public ClientConnection(Socket socket, Listener listener) {
         this.socket = socket;
@@ -72,6 +73,11 @@ public final class ClientConnection implements MessageSink {
         return session;
     }
 
+    /** How long since this client last sent anything. The server drops a client that stays silent (plan 8.5). */
+    public long silentMs() {
+        return (System.nanoTime() - lastHeardNanos) / 1_000_000L;
+    }
+
     public void start() {
         thread(this::readLoop, "reader").start();
         thread(this::writeLoop, "writer").start();
@@ -91,6 +97,7 @@ public final class ClientConnection implements MessageSink {
                 new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8))) {
             String line;
             while ((line = in.readLine()) != null) {
+                lastHeardNanos = System.nanoTime();
                 handle(line);
             }
         } catch (IOException e) {
@@ -133,7 +140,7 @@ public final class ClientConnection implements MessageSink {
     }
 
     /** Closes once; the second and later calls do nothing. */
-    void close() {
+    public void close() {
         if (closed.compareAndSet(false, true)) {
             outgoing.close();
             try {

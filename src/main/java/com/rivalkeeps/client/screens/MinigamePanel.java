@@ -45,18 +45,25 @@ public final class MinigamePanel {
     private String result = "";
     private long limitMs = 1;
     private long deadlineMs;
+    private boolean paused;
 
     /**
      * A new sequence from the server, with its time limit. The countdown starts when the box receives it. The
      * server's own clock decides the real deadline; this bar is only a picture of it.
      */
     public void onSequence(long id, String keys, long limit, long nowMs) {
+        paused = false;
         seqId = id;
         arrows = keys;
         typed.setLength(0);
         waiting = false;
         limitMs = Math.max(1, limit);
         deadlineMs = nowMs + limitMs;
+    }
+
+    /** The match is paused. The sequence on screen is void; a new one comes when the match resumes. */
+    public void pause() {
+        paused = true;
     }
 
     /** The server's verdict on the last sequence. reason says why a streak ended: OK, WRONG, FAST or TIMEOUT. */
@@ -74,7 +81,7 @@ public final class MinigamePanel {
      * A wrong key sends what was typed plus that key, so the server sees the miss.
      */
     public Message press(char arrow, long nowMs) {
-        if (seqId < 0 || waiting) {
+        if (seqId < 0 || waiting || paused) {
             return null;
         }
         int next = typed.length();
@@ -122,7 +129,7 @@ public final class MinigamePanel {
      * an answer is out, because the sequence is already settled on the player's side.
      */
     private void drawTimer(Graphics2D g, Rectangle box, long nowMs) {
-        if (seqId < 0 || waiting) {
+        if (seqId < 0 || waiting || paused) {
             return;
         }
         long left = Math.max(0, deadlineMs - nowMs);
@@ -140,6 +147,9 @@ public final class MinigamePanel {
     }
 
     private String status() {
+        if (paused) {
+            return "Paused. A new sequence comes when the match resumes.";
+        }
         if (seqId < 0) {
             return "Starting...";
         }

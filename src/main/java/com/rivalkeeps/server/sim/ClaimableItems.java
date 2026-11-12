@@ -15,7 +15,7 @@ import com.rivalkeeps.shared.Side;
  */
 final class ClaimableItems {
 
-    private record Item(long id, Side owner, DropKind kind, long expiresAtMs) {
+    private record Item(long id, Side owner, DropKind kind, double x, long expiresAtMs) {
     }
 
     private static final double EDGE_MARGIN = 60;
@@ -28,10 +28,20 @@ final class ClaimableItems {
         double offset = EDGE_MARGIN + s.rng().nextDouble() * HALF_SPAN;
         double x = owner == Side.A ? offset : Arena.LENGTH - offset;
         long lifetime = (long) s.config().setting("item_lifetime_ms");
-        Item item = new Item(s.nextId(), owner, kind, s.elapsedMs() + lifetime);
+        Item item = new Item(s.nextId(), owner, kind, x, s.elapsedMs() + lifetime);
         items.add(item);
         s.tell(owner, Message.of(MessageType.ITEM_SPAWN, Long.toString(item.id()), kind.name(),
                 Long.toString(Math.round(x)), Long.toString(lifetime)));
+    }
+
+    /** Tells a player who has just reconnected about every item of theirs that is still on the lane. */
+    void resend(MatchState s, Side owner) {
+        for (Item item : items) {
+            if (item.owner() == owner && s.elapsedMs() < item.expiresAtMs()) {
+                s.tell(owner, Message.of(MessageType.ITEM_SPAWN, Long.toString(item.id()), item.kind().name(),
+                        Long.toString(Math.round(item.x())), Long.toString(item.expiresAtMs() - s.elapsedMs())));
+            }
+        }
     }
 
     /** Removes items whose time is up. Runs once per tick. */

@@ -185,15 +185,4 @@ class MatchTest {
         }
     }
 
-    @Test
-    void aDisconnectedPlayerLeavesTheOtherWinning() {
-        Fixture f = new Fixture(SeedConfig.get());
-        f.startAndRun();
-        f.match.abandon(Side.A);
-        assertTrue(f.match.tick());
-        Message end = f.b.messages.get(f.b.messages.size() - 1);
-        assertEquals(MessageType.MATCH_END, end.type());
-        assertEquals("B", end.fields().get(0));
-        assertEquals("DISCONNECT", end.fields().get(1));
-    }
 }

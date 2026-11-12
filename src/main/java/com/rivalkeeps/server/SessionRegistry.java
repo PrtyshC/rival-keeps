@@ -48,6 +48,16 @@ public final class SessionRegistry {
         return byName.get(name);
     }
 
+    /** The session a login token belongs to, or null. A session that has ended is not found. */
+    public Session findByToken(String token) {
+        for (Session session : byName.values()) {
+            if (token.equals(session.token())) {
+                return session;
+            }
+        }
+        return null;
+    }
+
     public List<Session> all() {
         return new ArrayList<>(byName.values());
     }
