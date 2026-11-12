@@ -35,15 +35,21 @@ public final class UserDao {
         }
     }
 
+    /** The stress-test bots register as bot_NN. They are marked, so the leaderboard can leave them out. */
+    public static boolean isTestBot(String username) {
+        return username.startsWith("bot_");
+    }
+
     /** Inserts a new account and returns its id. The UNIQUE constraint is the last check against two sign-ups. */
     public long insert(String username, String passwordHash, String salt, int startRating) throws SQLException {
         try (PreparedStatement q = connection.prepareStatement(
-                "INSERT INTO users (username, password_hash, salt, rating) VALUES (?, ?, ?, ?)",
+                "INSERT INTO users (username, password_hash, salt, rating, is_bot) VALUES (?, ?, ?, ?, ?)",
                 Statement.RETURN_GENERATED_KEYS)) {
             q.setString(1, username);
             q.setString(2, passwordHash);
             q.setString(3, salt);
             q.setInt(4, startRating);
+            q.setInt(5, isTestBot(username) ? 1 : 0);
             q.executeUpdate();
             try (ResultSet keys = q.getGeneratedKeys()) {
                 keys.next();

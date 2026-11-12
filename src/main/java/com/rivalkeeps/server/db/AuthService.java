@@ -20,6 +20,7 @@ public final class AuthService {
 
     /** Compared against when the name is unknown, so a miss takes as long as a wrong password. */
     private static final String NO_SALT = PasswordHasher.newSalt();
+    private static final String NO_PASSWORD = "-";
     private static final SecureRandom RANDOM = new SecureRandom();
 
     /** The outcome: code is "OK" or a reason. user and token are set only when code is OK. */
@@ -59,12 +60,13 @@ public final class AuthService {
         if (id < 0) {
             return fail("NAME_TAKEN");
         }
-        return issue(new UserRow(id, name, hash, salt, startRating, 0, false));
+        return issue(new UserRow(id, name, hash, salt, startRating, 0, UserDao.isTestBot(name)));
     }
 
     public Result login(String name, String password) throws SQLException {
         Optional<UserRow> found = reads.read(c -> new UserDao(c).findByName(name));
-        boolean known = found.isPresent() && !found.get().bot();
+        // The AI lord's row has no password, so nobody can log in as it. Test bots have real passwords.
+        boolean known = found.isPresent() && !found.get().passwordHash().equals(NO_PASSWORD);
         String salt = known ? found.get().salt() : NO_SALT;
         String hash = known ? found.get().passwordHash() : "";
         boolean correct = PasswordHasher.matches(password, salt, hash);
