@@ -68,6 +68,8 @@ public final class MatchDao {
             insertEvents(matchId, match);
             checkpoint.at("after-events");
             NewRatings ratings = match.rated() ? updateRatings(match) : null;
+            raiseBestStreak(match.playerA(), match.bestStreakA());
+            raiseBestStreak(match.playerB(), match.bestStreakB());
             checkpoint.at("before-commit");
             connection.commit();
             return ratings;
@@ -118,6 +120,17 @@ public final class MatchDao {
                 q.addBatch();
             }
             q.executeBatch();
+        }
+    }
+
+    /** A longer streak replaces the stored one; a shorter one changes nothing. No version bump: it is not a rating. */
+    private void raiseBestStreak(long userId, int streak) throws SQLException {
+        try (PreparedStatement q = connection.prepareStatement(
+                "UPDATE users SET best_streak = ? WHERE id = ? AND best_streak < ?")) {
+            q.setInt(1, streak);
+            q.setLong(2, userId);
+            q.setInt(3, streak);
+            q.executeUpdate();
         }
     }
 

@@ -1,6 +1,7 @@
 package com.rivalkeeps.client.screens;
 
 import java.awt.Graphics2D;
+import java.util.ArrayList;
 import java.util.List;
 
 import com.rivalkeeps.client.render.Camera;
@@ -33,9 +34,17 @@ public final class BattleState {
     private int bestStreak;
     private long minigameGold;
     private long elapsedMs;
+    private String opponent = "";
+    private int myWinsBefore = -1;
+    private int theirWinsBefore;
 
     public BattleState(Camera camera) {
         this.items = new ItemIcons(camera);
+    }
+
+    /** The opponent's name, from MATCH_START. The end card uses it for the head-to-head line. */
+    public void opponent(String name) {
+        opponent = name;
     }
 
     /** Handles one server message that the battle screen uses. Other messages are ignored here. */
@@ -54,6 +63,12 @@ public final class BattleState {
             case ITEM_GONE -> items.gone(Long.parseLong(f.get(0)));
             case EVENT -> event(f, nowMs);
             case MATCH_END -> endMatch(f, mySide);
+            case STATS -> {
+                if (f.get(0).equals(opponent)) {
+                    myWinsBefore = Integer.parseInt(f.get(7));
+                    theirWinsBefore = Integer.parseInt(f.get(8));
+                }
+            }
             default -> {
             }
         }
@@ -129,12 +144,19 @@ public final class BattleState {
         String winner = f.get(0);
         String headline = winner.equals("DRAW") ? "Draw" : winner.equals(mySide.name()) ? "You win" : "You lose";
         endHeadline = headline;
-        endLines = List.of(headline,
+        List<String> lines = new ArrayList<>(List.of(headline,
                 "Ended by: " + f.get(1).toLowerCase().replace('_', ' '),
                 "Rating: " + ratingChangeText(f.get(2)),
                 "Match time: " + Hud.formatClock(elapsedMs),
                 "Best streak: " + bestStreak,
-                "Minigame gold: " + minigameGold);
+                "Minigame gold: " + minigameGold));
+        if (myWinsBefore >= 0) {
+            // The record was read at match start, so this match is added here.
+            int mine = myWinsBefore + (winner.equals(mySide.name()) ? 1 : 0);
+            int theirs = theirWinsBefore + (winner.equals(mySide.opponent().name()) ? 1 : 0);
+            lines.add("Head-to-head: You " + mine + " - " + theirs + " " + opponent);
+        }
+        endLines = lines;
     }
 
     /** "+16", "-16", or "unchanged" for an AI match, which does not move ratings. */

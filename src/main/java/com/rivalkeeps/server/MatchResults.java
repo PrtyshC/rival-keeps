@@ -41,7 +41,8 @@ final class MatchResults {
                 .map(e -> new MatchRecord.EventRow(e.tick(), e.side() == Side.A ? userA : userB, e.type(), e.detail()))
                 .toList();
         MatchRecord record = new MatchRecord(userA, userB, winner, outcome.endReason(), seed, outcome.durationMs(),
-                startedAt.toString(), Instant.now().toString(), rated, rows);
+                startedAt.toString(), Instant.now().toString(), rated, outcome.bestStreak(Side.A),
+                outcome.bestStreak(Side.B), rows);
         storage.saveMatch(record).whenComplete((ratings, failure) -> {
             if (failure != null) {
                 LOG.log(Level.SEVERE, "match " + match.id() + " could not be saved", failure);

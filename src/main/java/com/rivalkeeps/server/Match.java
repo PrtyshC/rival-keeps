@@ -47,7 +47,12 @@ public final class Match {
     private final ReentrantLock lock = new ReentrantLock();
 
     /** What the match ended with. Read once, by the server, after the last tick. */
-    public record Outcome(Side winner, String endReason, long durationMs, List<MatchEvent> events) {
+    public record Outcome(Side winner, String endReason, long durationMs, List<MatchEvent> events,
+            int bestStreakA, int bestStreakB) {
+
+        public int bestStreak(Side side) {
+            return side == Side.A ? bestStreakA : bestStreakB;
+        }
     }
 
     // Everything below is guarded by lock.
@@ -56,6 +61,7 @@ public final class Match {
     private Phase phase = Phase.WAITING_READY;
     private final List<String> logLines = new ArrayList<>();
     private final List<MatchEvent> events = new ArrayList<>();
+    private final int[] bestStreak = new int[Side.values().length];
     private Side abandonedBy;
     private Side winnerSide;
     private String endReason;
@@ -84,7 +90,8 @@ public final class Match {
     public Outcome outcome() {
         lock.lock();
         try {
-            return new Outcome(winnerSide, endReason, state.elapsedMs(), List.copyOf(events));
+            return new Outcome(winnerSide, endReason, state.elapsedMs(), List.copyOf(events),
+                    bestStreak[Side.A.ordinal()], bestStreak[Side.B.ordinal()]);
         } finally {
             lock.unlock();
         }
@@ -243,6 +250,7 @@ public final class Match {
             out.add(new Outgoing(notice.to(), notice.message()));
         }
         for (Side side : Side.values()) {
+            bestStreak[side.ordinal()] = Math.max(bestStreak[side.ordinal()], state.streak(side));
             out.add(new Outgoing(side, SnapshotCodec.toMessage(SnapshotBuilder.build(state, side, lastX))));
         }
         lastX.clear();
@@ -276,7 +284,6 @@ public final class Match {
             out.add(new Outgoing(side, MatchMessages.end(side, winner, reason, gainFor)));
         }
     }
-
 
     private void rejectRequestsNotStarted(List<Outgoing> out) {
         for (Submitted request = requests.poll(); request != null; request = requests.poll()) {

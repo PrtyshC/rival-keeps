@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import com.rivalkeeps.server.db.Storage;
+import com.rivalkeeps.shared.GameConfig;
 import com.rivalkeeps.shared.Message;
 import com.rivalkeeps.shared.MessageType;
 
@@ -30,7 +31,12 @@ class LobbyLoopbackTest {
     @BeforeEach
     void startServer() throws Exception {
         storage = Storage.open(dir.resolve("lobby.db"));
-        server = new Server(0, storage.config(), storage);
+        GameConfig seeded = storage.config();
+        var settings = new java.util.HashMap<>(seeded.settings());
+        // Real matches start at 0 gold. The stats test buys one troop.
+        settings.put("start_gold", 500.0);
+        server = new Server(0, new GameConfig(seeded.troops(), seeded.towers(), seeded.upgrades(),
+                seeded.powers(), settings, seeded.drops()), storage);
         server.start();
     }
 
@@ -108,6 +114,45 @@ class LobbyLoopbackTest {
             assertEquals("", a.expect(MessageType.FRIENDS).fields().get(0));
             a.send(Message.of(MessageType.FRIEND_REMOVE, "bravo"));
             assertEquals("NOT_FRIENDS", a.expect(MessageType.ERROR).fields().get(0));
+        }
+    }
+
+    @Test
+    void statsAndTheLeaderboardShowAFinishedMatch() throws Exception {
+        try (RawClient a = new RawClient(server.port()); RawClient b = new RawClient(server.port())) {
+            a.register("alpha", PASSWORD);
+            b.register("bravo", PASSWORD);
+            a.send(Message.of(MessageType.CHALLENGE, "bravo"));
+            b.send(Message.of(MessageType.CHALLENGE_ACCEPT, b.expect(MessageType.CHALLENGE_IN).fields().get(0)));
+            String matchId = a.expect(MessageType.MATCH_START).fields().get(0);
+            a.send(Message.of(MessageType.READY, matchId));
+            b.send(Message.of(MessageType.READY, matchId));
+            a.waitFor(s -> s.tick() > 0);
+            a.send(Message.of(MessageType.BUY_TROOP, "MILITIA"));
+            a.waitFor(s -> !s.entities().isEmpty() || s.queueA() > 0);
+            b.send(Message.of(MessageType.SURRENDER));
+            a.expect(MessageType.MATCH_END);
+
+            // The save runs on the writer thread after the match ends, so ask until it shows.
+            List<String> mine = List.of();
+            for (int i = 0; i < 100 && (mine.isEmpty() || mine.get(2).equals("0")); i++) {
+                Thread.sleep(50);
+                a.send(Message.of(MessageType.GET_STATS, "alpha"));
+                mine = a.expect(MessageType.STATS).fields();
+            }
+            assertEquals(List.of("alpha", "1016", "1", "0"), mine.subList(0, 4));
+            assertEquals("MILITIA", mine.get(5), "the one troop alpha bought");
+            assertEquals(List.of("0", "0"), mine.subList(7, 9), "no head-to-head against yourself");
+
+            a.send(Message.of(MessageType.GET_STATS, "bravo"));
+            List<String> theirs = a.expect(MessageType.STATS).fields();
+            assertEquals(List.of("1", "0"), theirs.subList(7, 9), "alpha leads bravo 1 - 0");
+
+            a.send(Message.of(MessageType.GET_LEADERBOARD));
+            assertEquals("1,alpha,1016,1,0;2,bravo,984,0,1", a.expect(MessageType.LEADERBOARD).fields().get(0));
+
+            a.send(Message.of(MessageType.GET_STATS, "nobody"));
+            assertEquals("NO_SUCH_USER", a.expect(MessageType.ERROR).fields().get(0));
         }
     }
 

@@ -1,5 +1,8 @@
 package com.rivalkeeps.client.ui;
 
+import java.awt.Color;
+import java.awt.Font;
+
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -16,7 +19,19 @@ import javax.swing.ListSelectionModel;
  */
 public final class Ui {
 
+    public static final Color TEXT = new Color(0x2B2B2B);
+    public static final Color TEXT_DIM = new Color(0x6E6E6E);
+    public static final Color ACCENT = new Color(0x3A6EA5);
+
     private Ui() {
+    }
+
+    public static Font textFont() {
+        return new Font(Font.SANS_SERIF, Font.PLAIN, 14);
+    }
+
+    public static Font boldFont() {
+        return new Font(Font.SANS_SERIF, Font.BOLD, 14);
     }
 
     public static JButton button(String text, Runnable onClick) {

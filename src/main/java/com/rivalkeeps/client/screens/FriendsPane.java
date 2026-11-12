@@ -7,6 +7,7 @@ import java.util.function.Consumer;
 
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
+import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
@@ -31,6 +32,8 @@ final class FriendsPane extends JPanel {
     private final JTextField addName = Ui.field(12);
     private final JButton challenge = Ui.button("Challenge", this::challengeSelected);
     private final JButton remove = Ui.button("Remove", this::removeSelected);
+    private final JLabel record = Ui.label(" ");
+    private String askedAbout;
 
     FriendsPane(Consumer<Message> send, Consumer<String> status) {
         this.send = send;
@@ -38,7 +41,12 @@ final class FriendsPane extends JPanel {
         setOpaque(false);
         setLayout(new BorderLayout(6, 6));
         friends.setCellRenderer(new FriendRow());
-        friends.addListSelectionListener(e -> updateButtons());
+        friends.addListSelectionListener(e -> {
+            updateButtons();
+            if (!e.getValueIsAdjusting()) {
+                askHeadToHead();
+            }
+        });
 
         JPanel friendButtons = Ui.panel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         friendButtons.add(challenge);
@@ -47,7 +55,8 @@ final class FriendsPane extends JPanel {
         addRow.add(addName);
         addRow.add(Ui.button("Add friend", this::addFriend));
         addName.addActionListener(e -> addFriend());
-        JPanel underFriends = Ui.panel(new GridLayout(2, 1, 0, 6));
+        JPanel underFriends = Ui.panel(new GridLayout(3, 1, 0, 6));
+        underFriends.add(record);
         underFriends.add(friendButtons);
         underFriends.add(addRow);
 
@@ -91,6 +100,30 @@ final class FriendsPane extends JPanel {
             }
         }
         updateButtons();
+    }
+
+    /** The answer to askHeadToHead: "You 3 - 5 Sam" under the list, if that friend is still selected. */
+    void headToHead(String name, int myWins, int theirWins) {
+        Friend selected = friends.getSelectedValue();
+        if (selected != null && selected.name().equals(name)) {
+            record.setText(recordText(name, myWins, theirWins));
+        }
+    }
+
+    static String recordText(String name, int myWins, int theirWins) {
+        return "Head-to-head:  You " + myWins + " - " + theirWins + " " + name;
+    }
+
+    /** Selecting a friend asks the server for the record against them. */
+    private void askHeadToHead() {
+        Friend selected = friends.getSelectedValue();
+        record.setText(" ");
+        if (selected != null && !selected.name().equals(askedAbout)) {
+            askedAbout = selected.name();
+            send.accept(Message.of(MessageType.GET_STATS, selected.name()));
+        } else if (selected == null) {
+            askedAbout = null;
+        }
     }
 
     void setRequests(String list) {

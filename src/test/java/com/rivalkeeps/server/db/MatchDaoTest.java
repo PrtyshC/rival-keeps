@@ -45,7 +45,7 @@ class MatchDaoTest {
 
     private MatchRecord aliceWins(boolean rated) {
         return new MatchRecord(alice, bob, alice, "CASTLE", 42L, 90_000L, "2026-01-01T00:00:00Z",
-                "2026-01-01T00:01:30Z", rated,
+                "2026-01-01T00:01:30Z", rated, 7, 2,
                 List.of(new MatchRecord.EventRow(3, alice, "BUY_TROOP", "MILITIA")));
     }
 

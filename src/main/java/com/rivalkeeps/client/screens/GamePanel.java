@@ -124,7 +124,10 @@ public final class GamePanel extends JPanel {
         switch (message.type()) {
             case MATCH_START -> {
                 mySide = Side.valueOf(message.fields().get(1));
+                battle.opponent(message.fields().get(2));
                 server.send(Message.of(MessageType.READY, message.fields().get(0)));
+                // The record against this opponent, for the end card.
+                server.send(Message.of(MessageType.GET_STATS, message.fields().get(2)));
             }
             case ERROR -> showError(message);
             case MATCH_END -> {

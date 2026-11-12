@@ -84,8 +84,15 @@ public final class ScreenRouter extends JPanel {
                 login.reset();
                 cards.show(this, LOGIN);
             }
-            case FRIENDS, FRIEND_REQUESTS, PRESENCE, CHALLENGE_IN, CHALLENGE_UPDATE, QUEUE_STATUS ->
+            case FRIENDS, FRIEND_REQUESTS, PRESENCE, CHALLENGE_IN, CHALLENGE_UPDATE, QUEUE_STATUS,
+                    LEADERBOARD -> lobby.onMessage(message);
+            case STATS -> {
+                // My own stats belong to the lobby; the opponent's head-to-head belongs to the battle.
                 lobby.onMessage(message);
+                if (game != null) {
+                    game.onMessage(message);
+                }
+            }
             case MATCH_START -> startMatch(message);
             case MATCH_END -> {
                 if (game != null) {
@@ -150,6 +157,7 @@ public final class ScreenRouter extends JPanel {
     private void backToLobby() {
         returnTimer = null;
         removeGame();
+        lobby.refresh();
         cards.show(this, LOBBY);
     }
 

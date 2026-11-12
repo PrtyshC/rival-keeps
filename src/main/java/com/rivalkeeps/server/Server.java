@@ -41,6 +41,7 @@ public final class Server implements ClientConnection.Listener {
     private final Storage storage;
     private final LoginHandler logins;
     private final FriendService friends;
+    private final StatsService statistics;
     private final ScheduledExecutorService lobbyTimers;
     private volatile ServerSocket listenSocket;
     private volatile boolean running;
@@ -60,6 +61,7 @@ public final class Server implements ClientConnection.Listener {
                 (long) config.setting("challenge_expiry_ms"));
         this.queue = new MatchmakingQueue(sessions, launcher, config, () -> System.nanoTime() / 1_000_000L);
         this.friends = new FriendService(storage, sessions);
+        this.statistics = new StatsService(storage);
         this.logins = new LoginHandler(storage, sessions, challenges, queue, friends);
     }
 
@@ -135,6 +137,8 @@ public final class Server implements ClientConnection.Listener {
             case FRIEND_ACCEPT -> withSession(from, s -> friends.accept(s, field(message, 0)));
             case FRIEND_DECLINE -> withSession(from, s -> friends.decline(s, field(message, 0)));
             case FRIEND_REMOVE -> withSession(from, s -> friends.remove(s, field(message, 0)));
+            case GET_LEADERBOARD -> withSession(from, statistics::leaderboard);
+            case GET_STATS -> withSession(from, s -> statistics.stats(s, field(message, 0)));
             case CHALLENGE -> withSession(from, s -> challenges.challenge(s, field(message, 0)));
             case CHALLENGE_ACCEPT -> withSession(from, s -> challenges.accept(s, longField(message, 0)));
             case CHALLENGE_DECLINE -> withSession(from, s -> challenges.decline(s, longField(message, 0)));

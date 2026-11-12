@@ -1,8 +1,10 @@
 package com.rivalkeeps.client.screens;
 
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.util.List;
 import java.util.function.Consumer;
 
 import javax.swing.BorderFactory;
@@ -14,19 +16,30 @@ import com.rivalkeeps.shared.Message;
 import com.rivalkeeps.shared.MessageType;
 
 /**
- * The lobby (spec Phase 8): friends and requests on the left, ways to find a match on the right. It
- * sends requests and shows what the server says. The server decides every change of state, so this panel
- * never guesses. Runs on the EDT.
+ * The lobby (spec Phases 8 and 9): friends and requests on the left; on the right, three tabs for finding
+ * a match, the leaderboard, and the player's own stats. It sends requests and shows what the server says.
+ * The server decides every change of state, so this panel never guesses. Runs on the EDT.
  */
 public final class LobbyPanel extends JPanel {
 
+    private static final String PLAY = "Play";
+    private static final String RANKS = "Leaderboard";
+    private static final String STATS = "My stats";
+
+    private final Consumer<Message> send;
     private final JLabel who = Ui.title(" ");
     private final JLabel status = Ui.label(" ");
     private final FriendsPane friends;
     private final PlayPane play;
+    private final RankPane ranks = new RankPane();
+    private final StatsPane stats = new StatsPane();
+    private final CardLayout tabs = new CardLayout();
+    private final JPanel tabBody = Ui.panel(tabs);
+    private String myName = "";
 
     /** send takes every request the lobby makes. In the game it is the server connection. */
     public LobbyPanel(Consumer<Message> send) {
+        this.send = send;
         setLayout(new BorderLayout(12, 12));
         setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
         play = new PlayPane(send, this::showStatus);
@@ -40,35 +53,88 @@ public final class LobbyPanel extends JPanel {
         JPanel top = Ui.panel(new FlowLayout(FlowLayout.LEFT, 12, 0));
         top.add(who);
         top.add(Ui.button("Log out", () -> send.accept(Message.of(MessageType.LOGOUT))));
+
+        JPanel tabRow = Ui.panel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        tabRow.add(Ui.button(PLAY, () -> showTab(PLAY)));
+        tabRow.add(Ui.button(RANKS, () -> showTab(RANKS)));
+        tabRow.add(Ui.button(STATS, () -> showTab(STATS)));
+        tabBody.add(play, PLAY);
+        tabBody.add(ranks, RANKS);
+        tabBody.add(stats, STATS);
+        JPanel right = Ui.panel(new BorderLayout(8, 8));
+        right.add(tabRow, BorderLayout.NORTH);
+        right.add(tabBody, BorderLayout.CENTER);
+
         JPanel middle = Ui.panel(new GridLayout(1, 2, 16, 0));
         middle.add(friends);
-        middle.add(play);
+        middle.add(right);
         add(top, BorderLayout.NORTH);
         add(middle, BorderLayout.CENTER);
         add(status, BorderLayout.SOUTH);
     }
 
     public void showLoggedIn(String name, int rating) {
-        who.setText(name + "  (rating " + rating + ")");
+        myName = name;
+        ranks.myName(name);
+        showRating(rating);
         play.reset();
+        showTab(PLAY);
         showStatus(" ");
+    }
+
+    /**
+     * Called when the lobby comes back after a match. The rating may have changed, so the player's own stats
+     * are asked for again; the answer updates the header.
+     */
+    public void refresh() {
+        if (!myName.isEmpty()) {
+            send.accept(Message.of(MessageType.GET_STATS, myName));
+        }
     }
 
     /** Routes one lobby message from the server. */
     public void onMessage(Message message) {
+        List<String> f = message.fields();
         switch (message.type()) {
-            case FRIENDS -> friends.setFriends(message.fields().get(0));
-            case FRIEND_REQUESTS -> friends.setRequests(message.fields().get(0));
-            case PRESENCE -> friends.presence(message.fields().get(0), message.fields().get(1),
-                    Integer.parseInt(message.fields().get(2)));
+            case FRIENDS -> friends.setFriends(f.get(0));
+            case FRIEND_REQUESTS -> friends.setRequests(f.get(0));
+            case PRESENCE -> friends.presence(f.get(0), f.get(1), Integer.parseInt(f.get(2)));
+            case LEADERBOARD -> ranks.setRows(f.get(0));
+            case STATS -> onStats(f);
             case MATCH_START -> {
                 play.onMessage(message);
                 showStatus(" ");
             }
-            case ERROR -> showStatus(message.fields().size() > 1 ? message.fields().get(1)
-                    : message.fields().get(0));
+            case ERROR -> showStatus(f.size() > 1 ? f.get(1) : f.get(0));
             default -> play.onMessage(message);
         }
+    }
+
+    /** My own STATS fill the stats tab and the header. Anyone else's are a head-to-head for the friends list. */
+    private void onStats(List<String> f) {
+        if (f.get(0).equals(myName)) {
+            stats.setStats(f);
+            showRating(Integer.parseInt(f.get(1)));
+        } else {
+            friends.headToHead(f.get(0), Integer.parseInt(f.get(7)), Integer.parseInt(f.get(8)));
+        }
+    }
+
+    /** Opening a tab asks the server for fresh numbers, so the tab is never stale. */
+    private void showTab(String tab) {
+        tabs.show(tabBody, tab);
+        if (myName.isEmpty()) {
+            return;
+        }
+        if (tab.equals(RANKS)) {
+            send.accept(Message.of(MessageType.GET_LEADERBOARD));
+        } else if (tab.equals(STATS)) {
+            send.accept(Message.of(MessageType.GET_STATS, myName));
+        }
+    }
+
+    private void showRating(int rating) {
+        who.setText(myName + "  (rating " + rating + ")");
     }
 
     private void showStatus(String text) {
