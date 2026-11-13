@@ -76,15 +76,15 @@ class AiDifficultyTest {
     }
 
     @Test
-    void eachStepUpIsTenToFifteenPercentStronger() {
+    void eachStepUpIsFiveToEightPercentStronger() {
         AiLevel[] levels = AiLevel.values();
         for (int i = 1; i < levels.length; i++) {
             AiLevel easier = levels[i - 1];
             AiLevel harder = levels[i];
             double buying = purchaseRate(harder) / purchaseRate(easier);
             double typing = typingRate(harder) / typingRate(easier);
-            assertTrue(buying >= 1.10 && buying <= 1.15, harder + " buys " + buying + "x " + easier);
-            assertTrue(typing >= 1.10 && typing <= 1.15, harder + " types " + typing + "x " + easier);
+            assertTrue(buying >= 1.05 && buying <= 1.08, harder + " buys " + buying + "x " + easier);
+            assertTrue(typing >= 1.05 && typing <= 1.08, harder + " types " + typing + "x " + easier);
         }
     }
 }
