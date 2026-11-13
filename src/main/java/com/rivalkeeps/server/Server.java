@@ -13,6 +13,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import com.rivalkeeps.server.db.Storage;
+import com.rivalkeeps.shared.AiLevel;
 import com.rivalkeeps.shared.GameConfig;
 import com.rivalkeeps.shared.Message;
 import com.rivalkeeps.shared.MessageType;
@@ -40,6 +41,7 @@ public final class Server implements ClientConnection.Listener {
     private final SessionRegistry sessions = new SessionRegistry();
     private final ChallengeService challenges;
     private final MatchmakingQueue queue;
+    private final MatchLauncher launcher;
     private final LoginHandler logins;
     private final FriendService friends;
     private final StatsService statistics;
@@ -59,7 +61,7 @@ public final class Server implements ClientConnection.Listener {
             thread.setDaemon(true);
             return thread;
         });
-        MatchLauncher launcher = new MatchLauncher(config, matches, sessions, new MatchResults(storage, sessions));
+        this.launcher = new MatchLauncher(config, matches, sessions, new MatchResults(storage, sessions));
         this.challenges = new ChallengeService(sessions, launcher, lobbyTimers,
                 (long) config.setting("challenge_expiry_ms"));
         this.queue = new MatchmakingQueue(sessions, launcher, config, () -> System.nanoTime() / 1_000_000L);
@@ -168,6 +170,7 @@ public final class Server implements ClientConnection.Listener {
             case CHALLENGE_DECLINE -> withSession(from, s -> challenges.decline(s, longField(message, 0)));
             case QUEUE_JOIN -> withSession(from, queue::join);
             case QUEUE_LEAVE -> withSession(from, queue::leave);
+            case PLAY_AI -> withSession(from, s -> playAi(s, AiLevel.valueOf(field(message, 0))));
             case READY -> withSession(from, this::ready);
             case BUY_TROOP -> forward(from, new PlayerAction.BuyTroop(TroopType.valueOf(field(message, 0))));
             case BUILD_TOWER -> forward(from, new PlayerAction.BuildTower(intField(message, 0),
@@ -228,6 +231,16 @@ public final class Server implements ClientConnection.Listener {
             return;
         }
         action.accept(player);
+    }
+
+    /** The lobby's "Play vs AI": the player must be idle, so a queued or challenging player is refused. */
+    private void playAi(Session player, AiLevel level) {
+        if (!player.moveTo(PlayerState.LOBBY, PlayerState.IN_MATCH)) {
+            player.send(Message.of(MessageType.ERROR, "BUSY",
+                    "leave the queue or finish your challenge before playing the AI"));
+            return;
+        }
+        launcher.startAgainstAi(player, level);
     }
 
     private void ready(Session player) {

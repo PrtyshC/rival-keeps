@@ -8,6 +8,7 @@ import java.util.concurrent.TimeUnit;
 import com.rivalkeeps.server.Match;
 import com.rivalkeeps.server.MessageSink;
 import com.rivalkeeps.server.PlayerAction;
+import com.rivalkeeps.shared.AiLevel;
 import com.rivalkeeps.shared.Arena;
 import com.rivalkeeps.shared.EntityKind;
 import com.rivalkeeps.shared.EntityView;
@@ -29,11 +30,13 @@ import com.rivalkeeps.shared.TroopType;
  */
 public final class AiLord implements MessageSink {
 
+    /** The account the AI plays under. Every level uses it, so stats and ratings are kept in one place. */
     public static final String NAME = "Lord Varek (AI)";
     private static final Side SIDE = Side.B;
     private static final char[] ARROWS = {'U', 'D', 'L', 'R'};
 
     private final GameConfig config;
+    private final AiLevel level;
     private final ScheduledExecutorService timers;
     private final Random rng;
     private volatile Match match;
@@ -41,10 +44,16 @@ public final class AiLord implements MessageSink {
     private volatile ScheduledFuture<?> decisions;
     private volatile boolean stopped;
 
-    public AiLord(GameConfig config, ScheduledExecutorService timers, Random rng) {
+    public AiLord(GameConfig config, AiLevel level, ScheduledExecutorService timers, Random rng) {
         this.config = config;
+        this.level = level;
         this.timers = timers;
         this.rng = rng;
+    }
+
+    /** The name the human sees on the other side, for example "Lord Varek (Hard)". */
+    public static String displayName(AiLevel level) {
+        return "Lord Varek (" + level.label() + ")";
     }
 
     /** Called once, after the match exists and before it starts. The match needs the AI to exist first. */
@@ -55,7 +64,7 @@ public final class AiLord implements MessageSink {
     /** Marks the AI ready (it has no battle screen to load) and starts its decisions. */
     public void start() {
         match.onReady(SIDE);
-        long everyMs = (long) config.setting("ai_decision_ms");
+        long everyMs = (long) config.setting(level.setting("decision_ms"));
         decisions = timers.scheduleAtFixedRate(this::decide, everyMs, everyMs, TimeUnit.MILLISECONDS);
     }
 
@@ -76,7 +85,7 @@ public final class AiLord implements MessageSink {
         } else if (message.type() == MessageType.SEQ_NEW) {
             long id = Long.parseLong(message.fields().get(0));
             String keys = message.fields().get(1);
-            long delayMs = Math.round(keys.length() * config.setting("ai_key_delay_ms"));
+            long delayMs = Math.round(keys.length() * config.setting(level.setting("key_delay_ms")));
             timers.schedule(() -> answer(id, keys), delayMs, TimeUnit.MILLISECONDS);
         }
     }
@@ -86,7 +95,7 @@ public final class AiLord implements MessageSink {
         if (stopped) {
             return;
         }
-        String typed = rng.nextInt(100) < config.setting("ai_mistake_percent") ? mistake(keys) : keys;
+        String typed = roll(level.setting("mistake_percent")) ? mistake(keys) : keys;
         match.submit(SIDE, new PlayerAction.SubmitSequence(id, typed, System.nanoTime()));
     }
 
@@ -96,16 +105,16 @@ public final class AiLord implements MessageSink {
         if (stopped || s == null) {
             return;
         }
-        if (roll("ai_troop_percent")) {
+        if (roll(level.setting("troop_percent"))) {
             TroopType type = TroopType.values()[rng.nextInt(TroopType.values().length)];
             if (config.troops().get(type).cost() <= s.myGold()) {
                 match.submit(SIDE, new PlayerAction.BuyTroop(type));
             }
         }
-        if (roll("ai_tower_percent")) {
+        if (roll(level.setting("tower_percent"))) {
             tryBuildTower(s);
         }
-        if (roll("ai_power_percent")) {
+        if (roll(level.setting("power_percent"))) {
             tryUsePower(s);
         }
     }
@@ -159,6 +168,7 @@ public final class AiLord implements MessageSink {
         return -1;
     }
 
+    /** True with the chance (in percent) that the named setting gives. */
     private boolean roll(String setting) {
         return rng.nextInt(100) < config.setting(setting);
     }

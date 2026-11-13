@@ -9,7 +9,7 @@ Two rival lords each hold a castle at opposite ends of a battlefield. Gold comes
 1. Install **Java 21** (Temurin 21 from https://adoptium.net is the easiest).
 2. Download the game zip from the Releases page and unzip it.
 3. Double-click `run-client.bat` (Windows) or run `./run-client.sh` (Linux and macOS).
-4. Register an account, then click **Random match** to play the AI, or add a friend and challenge them.
+4. Register an account. Either click **Random match** to wait for another player, or pick a level under **Play vs AI** (Easy, Medium, Hard or Very hard) and play the computer straight away.
 
 To play someone over the internet, the host runs the server and gives you its address. Open `run-client.bat`, change `HOST=localhost` to that address, and save. (On Linux or macOS, run `HOST=that-address ./run-client.sh`.)
 
@@ -46,7 +46,7 @@ The launchers look for Java 21 in `JAVA_HOME` first, then in a standard Temurin 
 
 To play two players on one PC: start the server, start two clients, and register two accounts. Then add each other as friends or challenge by user name.
 
-To play alone: click **Random match**. After 15 seconds with no opponent, you play the AI lord (Lord Varek).
+To play alone: pick a level under **Play vs AI** and click the button. The computer is Lord Varek. Easy is for learning the game, Very hard is the original AI.
 
 ## Controls
 

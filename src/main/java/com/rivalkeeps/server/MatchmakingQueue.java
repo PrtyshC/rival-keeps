@@ -16,10 +16,10 @@ import com.rivalkeeps.shared.Message;
 import com.rivalkeeps.shared.MessageType;
 
 /**
- * Players waiting for a random match (plan 6.2). Every tick it pairs players whose ratings are close enough.
- * The window starts at match_rating_window and grows every rating_widen_every_ms. A player who has waited
- * ai_wait_ms with nobody close gets an AI match. Joining, leaving and pairing all happen under one lock, so
- * a player cannot be paired after they have left.
+ * Players waiting for a random match against another player (plan 6.2). Every tick it pairs players whose
+ * ratings are close enough. The window starts at match_rating_window and grows every rating_widen_every_ms.
+ * Nobody is sent to the AI from here; a player who wants the AI picks it in the lobby. Joining, leaving and
+ * pairing all happen under one lock, so a player cannot be paired after they have left.
  */
 public final class MatchmakingQueue {
 
@@ -32,7 +32,6 @@ public final class MatchmakingQueue {
     private final double baseWindow;
     private final double widenBy;
     private final long widenEveryMs;
-    private final long aiWaitMs;
     private final Object lock = new Object();
     private final List<Entry> waiting = new ArrayList<>();
 
@@ -44,7 +43,6 @@ public final class MatchmakingQueue {
         this.baseWindow = config.setting("match_rating_window");
         this.widenBy = config.setting("rating_window_widen");
         this.widenEveryMs = (long) config.setting("rating_widen_every_ms");
-        this.aiWaitMs = (long) config.setting("ai_wait_ms");
     }
 
     public void join(Session player) {
@@ -85,7 +83,6 @@ public final class MatchmakingQueue {
     public void tick() {
         long now = clockMs.getAsLong();
         List<Session[]> pairs = new ArrayList<>();
-        List<Session> aiMatches = new ArrayList<>();
         List<Entry> stillWaiting = new ArrayList<>();
         synchronized (lock) {
             waiting.sort(Comparator.comparingLong(Entry::joinedMs));
@@ -99,9 +96,6 @@ public final class MatchmakingQueue {
                     taken.add(e);
                     taken.add(partner);
                     pairs.add(new Session[] {e.session(), partner.session()});
-                } else if (partner == null && now - e.joinedMs() >= aiWaitMs && claim(e.session())) {
-                    taken.add(e);
-                    aiMatches.add(e.session());
                 } else {
                     stillWaiting.add(e);
                 }
@@ -110,9 +104,6 @@ public final class MatchmakingQueue {
         }
         for (Session[] pair : pairs) {
             starter.startPlayers(pair[0], pair[1]);
-        }
-        for (Session player : aiMatches) {
-            starter.startAgainstAi(player);
         }
         for (Entry e : stillWaiting) {
             long seconds = (now - e.joinedMs()) / 1000;

@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 import com.rivalkeeps.shared.GameConfig;
 import com.rivalkeeps.shared.MessageType;
 
-/** The random queue with a fake clock, so the 15 s AI wait can be checked without waiting 15 s. */
+/** The random queue with a fake clock. It pairs humans only; the AI is chosen in the lobby, never from here. */
 class MatchmakingQueueTest {
 
     private SessionRegistry registry;
@@ -48,34 +48,29 @@ class MatchmakingQueueTest {
     }
 
     @Test
-    void aLonePlayerGetsAnAiMatchAfter15Seconds() {
+    void aLonePlayerWaitsForAHumanAndIsNeverSentToTheAi() {
         Session a = player("alpha", 1000);
         queue.join(a);
 
-        clockMs[0] = 14_999;
+        clockMs[0] = 10 * 60_000;
         queue.tick();
-        assertTrue(starter.ai.isEmpty(), "not yet");
-
-        clockMs[0] = 15_000;
-        queue.tick();
-        assertEquals(List.of("alpha"), starter.ai);
-        assertEquals(PlayerState.IN_MATCH, a.state());
+        assertTrue(starter.ai.isEmpty());
+        assertTrue(starter.pvp.isEmpty());
+        assertEquals(PlayerState.QUEUED, a.state());
     }
 
     @Test
-    void farApartPlayersWaitAndBothGetTheAi() {
-        queue.join(player("weak", 1000));
-        queue.join(player("strong", 1500));
+    void farApartPlayersStayQueuedUntilTheWindowReachesThem() {
+        Session weak = player("weak", 1000);
+        Session strong = player("strong", 1500);
+        queue.join(weak);
+        queue.join(strong);
 
         clockMs[0] = 14_000;
         queue.tick();
         assertTrue(starter.pvp.isEmpty());
+        assertEquals(PlayerState.QUEUED, weak.state());
         assertTrue(starter.ai.isEmpty());
-
-        clockMs[0] = 15_000;
-        queue.tick();
-        assertTrue(starter.pvp.isEmpty());
-        assertEquals(2, starter.ai.size());
     }
 
     @Test
@@ -97,7 +92,7 @@ class MatchmakingQueueTest {
         assertEquals(PlayerState.IN_MATCH, busy.state());
         clockMs[0] = 60_000;
         queue.tick();
-        assertTrue(starter.ai.isEmpty(), "a busy player is never queued");
+        assertTrue(starter.pvp.isEmpty(), "a busy player is never queued");
     }
 
     @Test
@@ -109,7 +104,7 @@ class MatchmakingQueueTest {
         assertEquals(PlayerState.LOBBY, a.state());
         clockMs[0] = 60_000;
         queue.tick();
-        assertTrue(starter.ai.isEmpty());
+        assertTrue(starter.ai.isEmpty() && starter.pvp.isEmpty());
     }
 
     @Test
@@ -120,6 +115,6 @@ class MatchmakingQueueTest {
 
         clockMs[0] = 60_000;
         queue.tick();
-        assertTrue(starter.ai.isEmpty());
+        assertTrue(starter.ai.isEmpty() && starter.pvp.isEmpty());
     }
 }

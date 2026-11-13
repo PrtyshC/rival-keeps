@@ -62,7 +62,6 @@ INSERT OR IGNORE INTO game_settings VALUES ('barracks_max_alive', '3');
 INSERT OR IGNORE INTO game_settings VALUES ('match_rating_window', '200');
 INSERT OR IGNORE INTO game_settings VALUES ('rating_window_widen', '50');
 INSERT OR IGNORE INTO game_settings VALUES ('rating_widen_every_ms', '10000');
-INSERT OR IGNORE INTO game_settings VALUES ('ai_wait_ms', '15000');
 INSERT OR IGNORE INTO game_settings VALUES ('elo_k', '32');
 INSERT OR IGNORE INTO game_settings VALUES ('start_rating', '1000');
 INSERT OR IGNORE INTO game_settings VALUES ('sequence_length_start', '3');
@@ -92,12 +91,32 @@ INSERT OR IGNORE INTO game_settings VALUES ('golden_hour_multiplier', '2');
 INSERT OR IGNORE INTO game_settings VALUES ('sabotage_percent', '25');
 INSERT OR IGNORE INTO game_settings VALUES ('queue_tick_ms', '1000');
 INSERT OR IGNORE INTO game_settings VALUES ('stats_log_ms', '10000');
-INSERT OR IGNORE INTO game_settings VALUES ('ai_decision_ms', '500');
-INSERT OR IGNORE INTO game_settings VALUES ('ai_key_delay_ms', '150');
-INSERT OR IGNORE INTO game_settings VALUES ('ai_mistake_percent', '10');
-INSERT OR IGNORE INTO game_settings VALUES ('ai_troop_percent', '50');
-INSERT OR IGNORE INTO game_settings VALUES ('ai_tower_percent', '20');
-INSERT OR IGNORE INTO game_settings VALUES ('ai_power_percent', '10');
+-- AI difficulty. Each level's numbers: decision interval, ms per typed key, wrong-key %, and the chance
+-- (percent per decision round) of buying a troop, building a tower or using a power.
+INSERT OR IGNORE INTO game_settings VALUES ('ai_easy_decision_ms', '2000');
+INSERT OR IGNORE INTO game_settings VALUES ('ai_easy_key_delay_ms', '420');
+INSERT OR IGNORE INTO game_settings VALUES ('ai_easy_mistake_percent', '35');
+INSERT OR IGNORE INTO game_settings VALUES ('ai_easy_troop_percent', '12');
+INSERT OR IGNORE INTO game_settings VALUES ('ai_easy_tower_percent', '4');
+INSERT OR IGNORE INTO game_settings VALUES ('ai_easy_power_percent', '2');
+INSERT OR IGNORE INTO game_settings VALUES ('ai_medium_decision_ms', '1100');
+INSERT OR IGNORE INTO game_settings VALUES ('ai_medium_key_delay_ms', '280');
+INSERT OR IGNORE INTO game_settings VALUES ('ai_medium_mistake_percent', '20');
+INSERT OR IGNORE INTO game_settings VALUES ('ai_medium_troop_percent', '25');
+INSERT OR IGNORE INTO game_settings VALUES ('ai_medium_tower_percent', '8');
+INSERT OR IGNORE INTO game_settings VALUES ('ai_medium_power_percent', '5');
+INSERT OR IGNORE INTO game_settings VALUES ('ai_hard_decision_ms', '750');
+INSERT OR IGNORE INTO game_settings VALUES ('ai_hard_key_delay_ms', '200');
+INSERT OR IGNORE INTO game_settings VALUES ('ai_hard_mistake_percent', '12');
+INSERT OR IGNORE INTO game_settings VALUES ('ai_hard_troop_percent', '40');
+INSERT OR IGNORE INTO game_settings VALUES ('ai_hard_tower_percent', '14');
+INSERT OR IGNORE INTO game_settings VALUES ('ai_hard_power_percent', '8');
+INSERT OR IGNORE INTO game_settings VALUES ('ai_very_hard_decision_ms', '500');
+INSERT OR IGNORE INTO game_settings VALUES ('ai_very_hard_key_delay_ms', '150');
+INSERT OR IGNORE INTO game_settings VALUES ('ai_very_hard_mistake_percent', '10');
+INSERT OR IGNORE INTO game_settings VALUES ('ai_very_hard_troop_percent', '50');
+INSERT OR IGNORE INTO game_settings VALUES ('ai_very_hard_tower_percent', '20');
+INSERT OR IGNORE INTO game_settings VALUES ('ai_very_hard_power_percent', '10');
 
 -- The AI lord plays under this account. Its name has spaces and parentheses, so no player can register it.
 INSERT OR IGNORE INTO users (username, password_hash, salt, is_bot) VALUES ('Lord Varek (AI)', '-', '-', 1);

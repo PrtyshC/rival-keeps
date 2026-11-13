@@ -42,7 +42,6 @@ public final class Preview {
         GameConfig seed = storage.config();
         Map<String, Double> settings = new HashMap<>(seed.settings());
         settings.put("start_gold", 6000.0);
-        settings.put("ai_wait_ms", 500.0);
         settings.put("overtime_start_ms", 14_000.0);
         Server server = new Server(0, new GameConfig(seed.troops(), seed.towers(), seed.upgrades(),
                 seed.powers(), settings, seed.drops()), storage);
@@ -64,7 +63,7 @@ public final class Preview {
         link.send(Message.of(MessageType.GET_LEADERBOARD));
         Thread.sleep(300);
         shot(screens, out, "2-lobby");
-        link.send(Message.of(MessageType.QUEUE_JOIN));
+        link.send(Message.of(MessageType.PLAY_AI, "HARD"));
         Thread.sleep(2500);
         shot(screens, out, "3-countdown");
         Thread.sleep(3200);

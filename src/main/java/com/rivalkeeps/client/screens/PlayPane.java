@@ -5,24 +5,28 @@ import java.awt.GridLayout;
 import java.util.function.Consumer;
 
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 
 import com.rivalkeeps.client.ui.Ui;
+import com.rivalkeeps.shared.AiLevel;
 import com.rivalkeeps.shared.Message;
 import com.rivalkeeps.shared.MessageType;
 
 /**
- * The "find a match" half of the lobby: the random queue, a challenge to anyone online by user name, and the
- * banner for a challenge that someone sent you. The server decides every change of state, so this pane
- * never guesses; it shows what the server says. EDT only.
+ * The "find a match" half of the lobby: the random queue, a match against the AI at a chosen level, a
+ * challenge to anyone online by user name, and the banner for a challenge that someone sent you. The server
+ * decides every change of state, so this pane never guesses; it shows what the server says. EDT only.
  */
 final class PlayPane extends JPanel {
 
     private final Consumer<Message> send;
     private final Consumer<String> status;
     private final JButton queue = Ui.button("Random match", this::toggleQueue);
+    private final JComboBox<String> difficulty = new JComboBox<>(levelLabels());
+    private final JButton playAi = Ui.button("Play vs AI", this::playAi);
     private final JTextField challengeName = Ui.field(12);
     private final JPanel banner = Ui.panel(new FlowLayout(FlowLayout.LEFT, 6, 0));
     private final JLabel bannerText = Ui.label("");
@@ -40,6 +44,9 @@ final class PlayPane extends JPanel {
 
         JPanel queueRow = Ui.panel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         queueRow.add(queue);
+        JPanel aiRow = Ui.panel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        aiRow.add(playAi);
+        aiRow.add(difficulty);
         JPanel byName = Ui.panel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         byName.add(challengeName);
         byName.add(Ui.button("Challenge by name", this::challengeByName));
@@ -51,9 +58,20 @@ final class PlayPane extends JPanel {
 
         add(Ui.title("Play"));
         add(queueRow);
+        add(Ui.label("Or play the computer, at the level you choose:"));
+        add(aiRow);
         add(Ui.label("Or challenge any online player:"));
         add(byName);
         add(banner);
+    }
+
+    private static String[] levelLabels() {
+        AiLevel[] levels = AiLevel.values();
+        String[] labels = new String[levels.length];
+        for (int i = 0; i < levels.length; i++) {
+            labels[i] = levels[i].label();
+        }
+        return labels;
     }
 
     /** Remembers who a challenge went to, so later updates can name them. FriendsPane calls this too. */
@@ -81,6 +99,7 @@ final class PlayPane extends JPanel {
     void reset() {
         queued = false;
         queue.setText("Random match");
+        playAi.setEnabled(true);
         incomingId = -1;
         outgoingId = -1;
         banner.setVisible(false);
@@ -88,6 +107,12 @@ final class PlayPane extends JPanel {
 
     private void toggleQueue() {
         send.accept(Message.of(queued ? MessageType.QUEUE_LEAVE : MessageType.QUEUE_JOIN));
+    }
+
+    private void playAi() {
+        AiLevel level = AiLevel.values()[difficulty.getSelectedIndex()];
+        send.accept(Message.of(MessageType.PLAY_AI, level.name()));
+        status.accept("Starting a " + level.label().toLowerCase() + " match against the computer...");
     }
 
     private void challengeByName() {
@@ -136,11 +161,13 @@ final class PlayPane extends JPanel {
             case "WAITING" -> {
                 queued = true;
                 queue.setText("Leave queue");
-                status.accept("Searching for a match... " + seconds + " s");
+                playAi.setEnabled(false);
+                status.accept("Searching for another player... " + seconds + " s");
             }
             case "CANCELLED" -> {
                 queued = false;
                 queue.setText("Random match");
+                playAi.setEnabled(true);
                 status.accept("Left the queue.");
             }
             default -> {

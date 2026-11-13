@@ -8,6 +8,7 @@ import java.util.function.Consumer;
 import java.util.logging.Logger;
 
 import com.rivalkeeps.server.ai.AiLord;
+import com.rivalkeeps.shared.AiLevel;
 import com.rivalkeeps.shared.GameConfig;
 import com.rivalkeeps.shared.Message;
 import com.rivalkeeps.shared.MessageType;
@@ -63,20 +64,20 @@ final class MatchLauncher implements MatchStarter {
         sessions.announce(second);
     }
 
-    /** One human against the AI lord. The caller has already moved the human to IN_MATCH. */
+    /** One human against the AI lord at a chosen level. The caller has already moved the human to IN_MATCH. */
     @Override
-    public void startAgainstAi(Session human) {
+    public void startAgainstAi(Session human, AiLevel level) {
         long id = matchIds.getAndIncrement();
         long seed = System.nanoTime() ^ id;
-        AiLord ai = new AiLord(config, matches.scheduler(), new Random(seed));
+        AiLord ai = new AiLord(config, level, matches.scheduler(), new Random(seed));
         Match match = new Match(id, config, seed, human, ai);
         ai.bind(match);
         Instant startedAt = Instant.now();
-        human.seat(new Seat(match, Side.A, AiLord.NAME));
+        human.seat(new Seat(match, Side.A, AiLord.displayName(level)));
         human.send(startMessage(human.seat()));
         ai.start();
         matches.start(match, () -> finish(match, seed, startedAt, human, null, ai));
-        LOG.info("match " + id + " started: " + human.name() + " vs the AI");
+        LOG.info("match " + id + " started: " + human.name() + " vs the AI (" + level + ")");
         sessions.announce(human);
     }
 

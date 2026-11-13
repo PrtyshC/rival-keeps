@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import com.rivalkeeps.server.ai.AiLord;
+import com.rivalkeeps.shared.AiLevel;
 import com.rivalkeeps.shared.EntityKind;
 import com.rivalkeeps.shared.GameConfig;
 import com.rivalkeeps.shared.Message;
@@ -53,8 +54,6 @@ class ServerLoopbackTest {
         GameConfig seeded = storage.config();
         var settings = new java.util.HashMap<>(seeded.settings());
         settings.put("start_gold", 500.0);
-        // A lone player waits 1 s, not 15 s, for the AI, so the test stays quick.
-        settings.put("ai_wait_ms", 1000.0);
         // A player who drops gets 1 s to come back, not 60 s.
         settings.put("reconnect_ms", 1000.0);
         server = new Server(0, new GameConfig(seeded.troops(), seeded.towers(), seeded.upgrades(),
@@ -116,6 +115,28 @@ class ServerLoopbackTest {
     }
 
     @Test
+    void anUnknownAiLevelGetsAnErrorAndTheConnectionStaysOpen() throws Exception {
+        try (RawClient a = new RawClient(server.port())) {
+            login(a, "solo");
+            a.send(Message.of(MessageType.PLAY_AI, "NIGHTMARE"));
+            assertEquals("BAD_LINE", a.expect(MessageType.ERROR).fields().get(0));
+            a.send(Message.of(MessageType.QUEUE_JOIN));
+            assertEquals("WAITING", a.expect(MessageType.QUEUE_STATUS).fields().get(0));
+        }
+    }
+
+    @Test
+    void aQueuedPlayerCannotStartAnAiMatchUntilTheyLeaveTheQueue() throws Exception {
+        try (RawClient a = new RawClient(server.port())) {
+            login(a, "solo");
+            a.send(Message.of(MessageType.QUEUE_JOIN));
+            a.expect(MessageType.QUEUE_STATUS);
+            a.send(Message.of(MessageType.PLAY_AI, "EASY"));
+            assertEquals("BUSY", a.expect(MessageType.ERROR).fields().get(0));
+        }
+    }
+
+    @Test
     void aMalformedLineGetsAnErrorAndTheConnectionStaysOpen() throws Exception {
         try (RawClient a = new RawClient(server.port())) {
             a.sendRaw("NOT_A_MESSAGE|x");
@@ -173,12 +194,12 @@ class ServerLoopbackTest {
     }
 
     @Test
-    void aLonePlayerGetsAnAiOpponentAfterWaiting() throws Exception {
+    void playVsAiStartsAMatchAgainstTheChosenLevel() throws Exception {
         try (RawClient a = new RawClient(server.port())) {
             login(a, "solo");
-            a.send(Message.of(MessageType.QUEUE_JOIN));
+            a.send(Message.of(MessageType.PLAY_AI, "VERY_HARD"));
             Message start = a.expect(MessageType.MATCH_START);
-            assertEquals(AiLord.NAME, start.fields().get(2));
+            assertEquals(AiLord.displayName(AiLevel.VERY_HARD), start.fields().get(2));
             a.send(Message.of(MessageType.READY, start.fields().get(0)));
             a.waitFor(s -> s.tick() > 0);
             // The AI has the same starting gold as a player, so it spends it on troops within a few seconds.

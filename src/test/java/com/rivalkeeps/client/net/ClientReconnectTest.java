@@ -68,14 +68,14 @@ class ClientReconnectTest {
 
     @Test
     void aCutSocketMidMatchIsReconnectedAndTheMatchComesBack() throws Exception {
-        start(Map.of("heartbeat_timeout_ms", 1000.0, "ai_wait_ms", 200.0));
+        start(Map.of("heartbeat_timeout_ms", 1000.0));
         ServerConnection link = new ServerConnection();
         link.connect("localhost", server.port());
         link.send(Message.of(MessageType.HELLO, Integer.toString(Protocol.VERSION)));
         link.send(Message.of(MessageType.REGISTER, "alpha", MessageCodec.encodeText("secret-pass")));
         String token = await(link, MessageType.AUTH_OK, null).fields().get(0);
         link.token(token);
-        link.send(Message.of(MessageType.QUEUE_JOIN));
+        link.send(Message.of(MessageType.PLAY_AI, "EASY"));
         Message firstStart = await(link, MessageType.MATCH_START, null);
         link.send(Message.of(MessageType.READY, firstStart.fields().get(0)));
 

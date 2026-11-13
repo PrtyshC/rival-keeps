@@ -3,6 +3,8 @@ package com.rivalkeeps.server;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import com.rivalkeeps.shared.AiLevel;
+
 /** Records which matches the lobby and queue asked for, without building any. */
 final class RecordingStarter implements MatchStarter {
 
@@ -15,7 +17,7 @@ final class RecordingStarter implements MatchStarter {
     }
 
     @Override
-    public void startAgainstAi(Session human) {
-        ai.add(human.name());
+    public void startAgainstAi(Session human, AiLevel level) {
+        ai.add(human.name() + " " + level);
     }
 }
