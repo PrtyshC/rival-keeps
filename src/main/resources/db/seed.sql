@@ -91,7 +91,7 @@ INSERT OR IGNORE INTO game_settings VALUES ('golden_hour_multiplier', '2');
 INSERT OR IGNORE INTO game_settings VALUES ('sabotage_percent', '25');
 INSERT OR IGNORE INTO game_settings VALUES ('queue_tick_ms', '1000');
 INSERT OR IGNORE INTO game_settings VALUES ('stats_log_ms', '10000');
--- AI difficulty. Easy is the baseline; each level up is 6.5% stronger (purchase rate and typing speed).
+-- AI difficulty. Easy is the baseline; each level up is 10% stronger (purchase rate and typing speed).
 -- Per level: decision interval (ms), ms per typed key, wrong-key %, and the percent chance per decision round
 -- of a troop, a tower, or a power. AiDifficultyTest checks the steps.
 INSERT OR REPLACE INTO game_settings VALUES ('ai_easy_decision_ms', '1100');
@@ -100,24 +100,24 @@ INSERT OR REPLACE INTO game_settings VALUES ('ai_easy_mistake_percent', '20');
 INSERT OR REPLACE INTO game_settings VALUES ('ai_easy_troop_percent', '25');
 INSERT OR REPLACE INTO game_settings VALUES ('ai_easy_tower_percent', '8');
 INSERT OR REPLACE INTO game_settings VALUES ('ai_easy_power_percent', '5');
-INSERT OR REPLACE INTO game_settings VALUES ('ai_medium_decision_ms', '1066');
-INSERT OR REPLACE INTO game_settings VALUES ('ai_medium_key_delay_ms', '263');
-INSERT OR REPLACE INTO game_settings VALUES ('ai_medium_mistake_percent', '18.8');
-INSERT OR REPLACE INTO game_settings VALUES ('ai_medium_troop_percent', '25.8');
-INSERT OR REPLACE INTO game_settings VALUES ('ai_medium_tower_percent', '8.3');
+INSERT OR REPLACE INTO game_settings VALUES ('ai_medium_decision_ms', '1049');
+INSERT OR REPLACE INTO game_settings VALUES ('ai_medium_key_delay_ms', '255');
+INSERT OR REPLACE INTO game_settings VALUES ('ai_medium_mistake_percent', '18.2');
+INSERT OR REPLACE INTO game_settings VALUES ('ai_medium_troop_percent', '26.2');
+INSERT OR REPLACE INTO game_settings VALUES ('ai_medium_tower_percent', '8.4');
 INSERT OR REPLACE INTO game_settings VALUES ('ai_medium_power_percent', '5.2');
-INSERT OR REPLACE INTO game_settings VALUES ('ai_hard_decision_ms', '1033');
-INSERT OR REPLACE INTO game_settings VALUES ('ai_hard_key_delay_ms', '247');
-INSERT OR REPLACE INTO game_settings VALUES ('ai_hard_mistake_percent', '17.6');
-INSERT OR REPLACE INTO game_settings VALUES ('ai_hard_troop_percent', '26.6');
-INSERT OR REPLACE INTO game_settings VALUES ('ai_hard_tower_percent', '8.5');
-INSERT OR REPLACE INTO game_settings VALUES ('ai_hard_power_percent', '5.3');
-INSERT OR REPLACE INTO game_settings VALUES ('ai_very_hard_decision_ms', '1001');
-INSERT OR REPLACE INTO game_settings VALUES ('ai_very_hard_key_delay_ms', '232');
-INSERT OR REPLACE INTO game_settings VALUES ('ai_very_hard_mistake_percent', '16.6');
-INSERT OR REPLACE INTO game_settings VALUES ('ai_very_hard_troop_percent', '27.5');
-INSERT OR REPLACE INTO game_settings VALUES ('ai_very_hard_tower_percent', '8.8');
-INSERT OR REPLACE INTO game_settings VALUES ('ai_very_hard_power_percent', '5.5');
+INSERT OR REPLACE INTO game_settings VALUES ('ai_hard_decision_ms', '1000');
+INSERT OR REPLACE INTO game_settings VALUES ('ai_hard_key_delay_ms', '231');
+INSERT OR REPLACE INTO game_settings VALUES ('ai_hard_mistake_percent', '16.5');
+INSERT OR REPLACE INTO game_settings VALUES ('ai_hard_troop_percent', '27.5');
+INSERT OR REPLACE INTO game_settings VALUES ('ai_hard_tower_percent', '8.8');
+INSERT OR REPLACE INTO game_settings VALUES ('ai_hard_power_percent', '5.5');
+INSERT OR REPLACE INTO game_settings VALUES ('ai_very_hard_decision_ms', '953');
+INSERT OR REPLACE INTO game_settings VALUES ('ai_very_hard_key_delay_ms', '210');
+INSERT OR REPLACE INTO game_settings VALUES ('ai_very_hard_mistake_percent', '15');
+INSERT OR REPLACE INTO game_settings VALUES ('ai_very_hard_troop_percent', '28.8');
+INSERT OR REPLACE INTO game_settings VALUES ('ai_very_hard_tower_percent', '9.2');
+INSERT OR REPLACE INTO game_settings VALUES ('ai_very_hard_power_percent', '5.8');
 
 -- The AI lord plays under this account. Its name has spaces and parentheses, so no player can register it.
 INSERT OR IGNORE INTO users (username, password_hash, salt, is_bot) VALUES ('Lord Varek (AI)', '-', '-', 1);
