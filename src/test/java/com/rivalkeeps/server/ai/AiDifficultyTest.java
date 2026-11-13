@@ -64,4 +64,27 @@ class AiDifficultyTest {
             assertTrue(value(harder, "power_percent") > value(easier, "power_percent"), harder + " uses more powers");
         }
     }
+
+    /** Troop purchases per millisecond: a higher chance per round, and rounds that come more often. */
+    private static double purchaseRate(AiLevel level) {
+        return value(level, "troop_percent") / value(level, "decision_ms");
+    }
+
+    /** Characters typed per millisecond. */
+    private static double typingRate(AiLevel level) {
+        return 1.0 / value(level, "key_delay_ms");
+    }
+
+    @Test
+    void eachStepUpIsTenToFifteenPercentStronger() {
+        AiLevel[] levels = AiLevel.values();
+        for (int i = 1; i < levels.length; i++) {
+            AiLevel easier = levels[i - 1];
+            AiLevel harder = levels[i];
+            double buying = purchaseRate(harder) / purchaseRate(easier);
+            double typing = typingRate(harder) / typingRate(easier);
+            assertTrue(buying >= 1.10 && buying <= 1.15, harder + " buys " + buying + "x " + easier);
+            assertTrue(typing >= 1.10 && typing <= 1.15, harder + " types " + typing + "x " + easier);
+        }
+    }
 }
