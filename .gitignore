@@ -15,3 +15,6 @@ Tiny Swords (Free Pack).zip
 # Playtest logs, one file per run
 logs/
 
+# Kenney source packs: only needed to rebuild the sounds (assets/README.md). The built WAVs are tracked.
+assets/third_party/kenney/*/
+kenney_*.zip

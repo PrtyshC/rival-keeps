@@ -119,6 +119,7 @@ final class Actions {
             ss.startCooldown(type, def.cooldownMs());
         }
         Power.of(type).activate(s, side);
+        s.show("POWER_USED", side, type);
         return ActionResult.OK;
     }
 

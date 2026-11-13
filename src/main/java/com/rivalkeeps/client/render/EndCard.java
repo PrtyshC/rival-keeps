@@ -1,44 +1,40 @@
 package com.rivalkeeps.client.render;
 
-import java.awt.Color;
-import java.awt.Font;
-import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.util.List;
 
 /**
- * The end-of-match card: a dark layer over the battle view with the result and the basic stats (spec
- * phase 5). The first line is the result, drawn large. Swing thread only.
+ * The end-of-match card: a dark layer over the battle view, then a paper panel that drops in, with the
+ * result on a ribbon and the stats under it (spec 3.5). The first line is the result. Swing thread only.
  */
 public final class EndCard {
 
-    private static final Font HEAD = new Font(Font.SANS_SERIF, Font.BOLD, 44);
-    private static final Font LINE = new Font(Font.SANS_SERIF, Font.PLAIN, 18);
-    private static final Color SHADE = new Color(0, 0, 0, 180);
-    private static final Color GOLD = new Color(0xE8B33A);
-    private static final Color TEXT = new Color(0xF2EBD9);
+    private static final int W = 470;
+    private static final long DROP_MS = 450;
 
     private EndCard() {
     }
 
-    /** lines.get(0) is the headline. The rest are stat lines, one per row. */
-    public static void draw(Graphics2D g, List<String> lines) {
+    /** lines.get(0) is the headline. The rest are stat lines, one per row. shownForMs drives the entrance. */
+    public static void draw(Graphics2D g, List<String> lines, Theme.Ribbon ribbon, long shownForMs) {
         Rectangle battle = ScreenLayout.BATTLE;
-        g.setColor(SHADE);
+        g.setColor(Theme.SHADE);
         g.fillRect(battle.x, battle.y, battle.width, battle.height);
-        g.setFont(HEAD);
-        g.setColor(GOLD);
-        centre(g, lines.get(0), battle.x + battle.width / 2, battle.y + battle.height / 2 - 20);
-        g.setFont(LINE);
-        g.setColor(TEXT);
+        int h = 110 + 26 * (lines.size() - 1);
+        int cx = battle.x + battle.width / 2;
+        // Ease out: the card falls fast and settles, instead of sliding at one speed.
+        double t = Math.min(1, shownForMs / (double) DROP_MS);
+        double settle = 1 - (1 - t) * (1 - t) * (1 - t);
+        int y = (int) (battle.y - h + (battle.height / 2 + h / 2 - 6) * settle);
+        Theme.panel(g, Theme.Panel.PAPER, cx - W / 2, y, W, h, 0.6);
+        Theme.ribbon(g, ribbon, cx - W / 2 - 30, y - 22, W + 60, 76);
+        Theme.centered(g, lines.get(0), cx, y + 28, Theme.font(34), Theme.TEXT);
         for (int i = 1; i < lines.size(); i++) {
-            centre(g, lines.get(i), battle.x + battle.width / 2, battle.y + battle.height / 2 + 16 + 26 * i);
+            g.setFont(Theme.font(17));
+            g.setColor(Theme.INK);
+            String line = lines.get(i);
+            g.drawString(line, cx - g.getFontMetrics().stringWidth(line) / 2, y + 62 + 26 * i);
         }
-    }
-
-    private static void centre(Graphics2D g, String text, int cx, int baseline) {
-        FontMetrics fm = g.getFontMetrics();
-        g.drawString(text, cx - fm.stringWidth(text) / 2, baseline);
     }
 }

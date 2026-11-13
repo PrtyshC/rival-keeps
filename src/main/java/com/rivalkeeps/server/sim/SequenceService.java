@@ -94,6 +94,8 @@ final class SequenceService {
             RandomDrops.apply(s, side, RandomDrops.roll(s.config(), s.rng()));
         } else if (tooFast || !s.isPowerActive(side, PowerType.STREAK_SHIELD)) {
             streak = 0;
+        } else {
+            s.show(side, "STREAK_SAVED");
         }
         String reason = ok ? OK : tooFast ? FAST : WRONG;
         s.tell(side, Message.of(MessageType.SEQ_RESULT, ok ? "1" : "0", Integer.toString(streak),

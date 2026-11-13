@@ -126,13 +126,16 @@ final class FriendsPane extends JPanel {
         }
     }
 
-    void setRequests(String list) {
+    /** The full list from a FRIEND_REQUESTS message. Returns true when it holds a request that is new. */
+    boolean setRequests(String list) {
+        int before = requestModel.size();
         requestModel.clear();
         if (!list.isEmpty()) {
             for (String name : list.split(";")) {
                 requestModel.addElement(name);
             }
         }
+        return requestModel.size() > before;
     }
 
     private void challengeSelected() {

@@ -28,15 +28,19 @@ final class Economy {
     /** A killed troop or building can pay its killer. Castles pay nothing. */
     static void onKill(MatchState s, Entity killed, Side killer) {
         if (killed instanceof Troop troop) {
-            rollKillReward(s, killer, troop.def().cost(), "troop_kill_drop_chance", "troop_kill_drop_percent");
+            rollKillReward(s, killer, troop, troop.def().cost(), "troop_kill_drop_chance", "troop_kill_drop_percent");
         } else if (killed instanceof Tower tower) {
-            rollKillReward(s, killer, tower.def().cost(), "tower_kill_drop_chance", "tower_kill_drop_percent");
+            rollKillReward(s, killer, tower, tower.def().cost(), "tower_kill_drop_chance", "tower_kill_drop_percent");
         }
     }
 
-    private static void rollKillReward(MatchState s, Side killer, int cost, String chanceKey, String percentKey) {
+    private static void rollKillReward(MatchState s, Side killer, Entity killed, int cost, String chanceKey,
+            String percentKey) {
         if (s.rng().nextInt(100) < s.config().setting(chanceKey)) {
-            addGold(s, killer, (long) (cost * s.config().setting(percentKey) / 100));
+            long amount = (long) (cost * s.config().setting(percentKey) / 100);
+            addGold(s, killer, amount);
+            // Only the killer is told: gold is private, so the other player must not see the amount.
+            s.show(killer, "DROP", killed.x(), amount * s.overtimeMultiplier());
         }
     }
 

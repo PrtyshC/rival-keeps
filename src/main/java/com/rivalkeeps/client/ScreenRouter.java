@@ -7,6 +7,7 @@ import java.io.IOException;
 import javax.swing.JPanel;
 import javax.swing.Timer;
 
+import com.rivalkeeps.client.audio.Sound;
 import com.rivalkeeps.client.net.ServerConnection;
 import com.rivalkeeps.client.screens.GamePanel;
 import com.rivalkeeps.client.screens.LobbyPanel;
@@ -80,6 +81,7 @@ public final class ScreenRouter extends JPanel {
                 cancelReturnToLobby();
                 removeGame();
                 loggedIn = true;
+                Sound.music("lobby");
                 lobby.showLoggedIn(message.fields().get(1), Integer.parseInt(message.fields().get(2)));
                 cards.show(this, LOBBY);
             }
@@ -187,6 +189,7 @@ public final class ScreenRouter extends JPanel {
         returnTimer = null;
         removeGame();
         lobby.refresh();
+        Sound.music("lobby");
         cards.show(this, LOBBY);
     }
 

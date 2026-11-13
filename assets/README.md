@@ -1,18 +1,33 @@
 # Assets
 
-The game needs two art packs. Neither is stored in Git in full (see `.gitignore`).
+| Folder | What is in it | In Git? |
+|---|---|---|
+| `fonts/` | Pixelify Sans (OFL) | Yes |
+| `sounds/` | 53 sound effects, WAV | Yes |
+| `music/` | 5 music tracks, WAV | Yes |
+| `tools/` | `build_audio.py`, which made the WAV files | Yes |
+| `third_party/tiny_swords/` | The art pack | **No.** Download it, see below |
 
-## Tiny Swords (Free Pack), by Pixel Frog
+See `CREDITS.md` for every source and license.
 
-- Download: https://pixelfrog-assets.itch.io/tiny-swords (name your own price; $0 works)
-- Unzip so the files sit in `assets/third_party/tiny_swords/` (the folders `Buildings`, `Units`, `Terrain`, `Particle FX`, `UI Elements` go directly inside it).
-- This is the current version. Its license does not allow redistribution, so it is not committed. This repo stays private.
+## The one thing you must download: Tiny Swords (Free Pack), by Pixel Frog
 
-## Kenney packs (CC0)
+The pack's license does not allow redistribution, so it is not in this repository.
 
-- RTS Pack: Medieval https://kenney.nl/assets/medieval-rts
-- Platformer Pack: Medieval https://kenney.nl/assets/platformer-pack-medieval
-- Interface Sounds https://kenney.nl/assets/interface-sounds
-- Unzip each into `assets/third_party/kenney/<pack name>/`.
+1. Go to https://pixelfrog-assets.itch.io/tiny-swords and download the Free Pack (name your own price; $0 works).
+2. Unzip it so these folders sit directly inside `assets/third_party/tiny_swords/`:
+   `Buildings`, `Units`, `Terrain`, `Particle FX`, `UI Elements`.
 
-See `CREDITS.md` for the list of packs and licenses.
+The game still runs without the pack. It then draws plain coloured shapes instead of the art.
+
+## Rebuilding the sounds (optional)
+
+The WAV files are already in Git, so you only need this if you want to change a sound.
+
+1. Download the three sound packs and the five music tracks listed in `CREDITS.md`.
+2. `pip install numpy scipy soundfile`
+3. Run:
+
+```
+python assets/tools/build_audio.py <kenney_interface_Audio_folder> <kenney_rpg_folder> <rpg_sound_pack_folder> <music_folder> assets
+```

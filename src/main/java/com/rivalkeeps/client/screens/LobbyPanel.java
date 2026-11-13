@@ -11,6 +11,9 @@ import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 
+import com.rivalkeeps.client.audio.Sound;
+import com.rivalkeeps.client.render.Theme;
+import com.rivalkeeps.client.ui.MenuBackdrop;
 import com.rivalkeeps.client.ui.Ui;
 import com.rivalkeeps.shared.Message;
 import com.rivalkeeps.shared.MessageType;
@@ -20,13 +23,15 @@ import com.rivalkeeps.shared.MessageType;
  * a match, the leaderboard, and the player's own stats. It sends requests and shows what the server says.
  * The server decides every change of state, so this panel never guesses. Runs on the EDT.
  */
-public final class LobbyPanel extends JPanel {
+public final class LobbyPanel extends MenuBackdrop {
+
+    private static final long serialVersionUID = 1L;
 
     private static final String PLAY = "Play";
     private static final String RANKS = "Leaderboard";
     private static final String STATS = "My stats";
 
-    private final Consumer<Message> send;
+    private final transient Consumer<Message> send;
     private final JLabel who = Ui.title(" ");
     private final JLabel status = Ui.label(" ");
     private final FriendsPane friends;
@@ -39,9 +44,13 @@ public final class LobbyPanel extends JPanel {
 
     /** send takes every request the lobby makes. In the game it is the server connection. */
     public LobbyPanel(Consumer<Message> send) {
+        super(new BorderLayout(12, 10), "RIVAL KEEPS");
         this.send = send;
-        setLayout(new BorderLayout(12, 12));
-        setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
+        // The top inset leaves room for the title ribbon that the backdrop paints.
+        setBorder(BorderFactory.createEmptyBorder(104, 40, 18, 40));
+        who.setForeground(Theme.TEXT);
+        status.setForeground(Theme.GOLD);
+        status.setFont(Theme.font(17));
         play = new PlayPane(send, this::showStatus);
         friends = new FriendsPane(message -> {
             if (message.type() == MessageType.CHALLENGE) {
@@ -61,12 +70,14 @@ public final class LobbyPanel extends JPanel {
         tabBody.add(play, PLAY);
         tabBody.add(ranks, RANKS);
         tabBody.add(stats, STATS);
-        JPanel right = Ui.panel(new BorderLayout(8, 8));
+        JPanel right = Ui.paper(new BorderLayout(8, 12));
         right.add(tabRow, BorderLayout.NORTH);
         right.add(tabBody, BorderLayout.CENTER);
 
         JPanel middle = Ui.panel(new GridLayout(1, 2, 16, 0));
-        middle.add(friends);
+        JPanel left = Ui.paper(new BorderLayout());
+        left.add(friends, BorderLayout.CENTER);
+        middle.add(left);
         middle.add(right);
         add(top, BorderLayout.NORTH);
         add(middle, BorderLayout.CENTER);
@@ -97,13 +108,24 @@ public final class LobbyPanel extends JPanel {
         List<String> f = message.fields();
         switch (message.type()) {
             case FRIENDS -> friends.setFriends(f.get(0));
-            case FRIEND_REQUESTS -> friends.setRequests(f.get(0));
+            case FRIEND_REQUESTS -> {
+                if (friends.setRequests(f.get(0))) {
+                    Sound.play("friend");
+                    showStatus("You have a new friend request.");
+                }
+            }
             case PRESENCE -> friends.presence(f.get(0), f.get(1), Integer.parseInt(f.get(2)));
             case LEADERBOARD -> ranks.setRows(f.get(0));
             case STATS -> onStats(f);
             case MATCH_START -> {
                 play.onMessage(message);
                 showStatus(" ");
+                Sound.play("match_found");
+            }
+            case CHALLENGE_IN -> {
+                play.onMessage(message);
+                showTab(PLAY);
+                Sound.play("challenge");
             }
             case ERROR -> showStatus(f.size() > 1 ? f.get(1) : f.get(0));
             default -> play.onMessage(message);

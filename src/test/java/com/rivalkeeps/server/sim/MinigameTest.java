@@ -201,7 +201,8 @@ class MinigameTest {
         s.drainNotices();
         assertEquals(ActionResult.OK, s.usePower(Side.A, PowerType.METEOR));
         List<Notice> events = s.drainNotices().stream()
-                .filter(n -> n.message().type() == MessageType.EVENT).toList();
+                .filter(n -> n.message().type() == MessageType.EVENT
+                        && n.message().fields().get(0).equals("METEOR_START")).toList();
         assertEquals(2, events.size(), "both players see the warning");
         Message warning = events.get(0).message();
         assertEquals("METEOR_START", warning.fields().get(0));

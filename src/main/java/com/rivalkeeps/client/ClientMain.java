@@ -5,6 +5,7 @@ import java.io.IOException;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 
+import com.rivalkeeps.client.audio.Sound;
 import com.rivalkeeps.client.net.ServerConnection;
 import java.util.logging.Logger;
 
@@ -39,6 +40,8 @@ public final class ClientMain {
             }
         }
         GameLog.init("client");
+        Sound.enable();
+        Sound.music("lobby");
         ServerConnection server = new ServerConnection();
         try {
             server.connect(host, port);

@@ -37,12 +37,14 @@ class ShopBarTest {
 
     /** Centre of a tab button, in screen pixels. */
     private static int[] tabCentre(int tab) {
-        return new int[] {ScreenLayout.SHOP.x + 16 + tab * 116 + 55, ScreenLayout.SHOP.y + 38 + 11};
+        java.awt.Rectangle r = ShopBar.tabBounds(tab);
+        return new int[] {(int) r.getCenterX(), (int) r.getCenterY()};
     }
 
     /** Centre of the nth item button in the current tab. */
     private static int[] itemCentre(int index) {
-        return new int[] {ScreenLayout.SHOP.x + 16 + index * 72 + 33, ScreenLayout.SHOP.y + 74 + 23};
+        java.awt.Rectangle r = ShopBar.itemBounds(index);
+        return new int[] {(int) r.getCenterX(), (int) r.getCenterY()};
     }
 
     private static ShopBar.Click clickTab(ShopBar shop, int tab) {

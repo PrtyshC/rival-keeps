@@ -88,6 +88,7 @@ final class ClaimableItems {
             return;
         }
         Tower target = enemyTowers.get(s.rng().nextInt(enemyTowers.size()));
+        s.show("SABOTAGE", target.x());
         Combat.hit(s, target, (int) (target.maxHp() * s.config().setting("sabotage_percent") / 100), side);
     }
 

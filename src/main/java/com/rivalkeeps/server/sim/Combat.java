@@ -21,6 +21,8 @@ final class Combat {
 
     /** Status effects work in one-second pulses. Poison damage is paid once per pulse. */
     private static final long PULSE_MS = 1000;
+    /** A troop with at least this range shoots, so its attacks are sent as SHOT events for the client to draw. */
+    private static final int RANGED_FROM = 100;
 
     private Combat() {
     }
@@ -80,6 +82,7 @@ final class Combat {
                 && (target.def().armored() || target.movement() == MovementType.SIEGE)) {
             damage *= 2;
         }
+        s.show("SHOT", tower.x(), target.x(), tower.def().id(), target.movement() == MovementType.AIR ? 1 : 0);
         hit(s, target, damage, tower.side());
         if (tower.def().splashUnits() > 0) {
             splash(s, target, damage, tower.side(), tower.def().splashUnits());
@@ -132,8 +135,12 @@ final class Combat {
         if (troop.takeCharge()) {
             damage *= 2;
         }
+        if (def.rangeUnits() >= RANGED_FROM) {
+            s.show("SHOT", troop.x(), target.x(), def.id(), 0);
+        }
         hit(s, target, damage, troop.side());
         if (def.explodesOnce()) {
+            s.show("EXPLODE", target.x());
             troop.damage(Integer.MAX_VALUE);
         } else {
             troop.startAttackCooldown();

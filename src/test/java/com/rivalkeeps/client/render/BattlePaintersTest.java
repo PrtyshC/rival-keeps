@@ -61,9 +61,9 @@ class BattlePaintersTest {
 
         BufferedImage img = new BufferedImage(1280, 720, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = img.createGraphics();
-        new BuildingPainter(sprites).draw(g, frame);
-        new TroopPainter(sprites).draw(g, frame);
-        new Hud().draw(g, frame, Side.A, new Hud.Banner("3", false));
+        new BuildingPainter(sprites).draw(g, frame, Side.A, 1234);
+        new TroopPainter(sprites).draw(g, frame, 1234);
+        new Hud().draw(g, frame, Side.A, "Rival", new Hud.Banner("3", false), 1234);
         g.dispose();
     }
 }

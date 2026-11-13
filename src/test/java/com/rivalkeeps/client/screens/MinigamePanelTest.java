@@ -39,7 +39,7 @@ class MinigamePanelTest {
         MinigamePanel box = new MinigamePanel();
         box.onSequence(1, "U", 4000, 0);
         box.press('U', 0);
-        box.onResult(true, 1, 15, "OK");
+        box.onResult(true, 1, 15, "OK", 0);
         box.onSequence(2, "DD", 4000, 0);
         assertNull(box.press('D', 0));
         assertEquals("2", box.press('D', 0).fields().get(0));

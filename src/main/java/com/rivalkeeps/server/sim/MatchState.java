@@ -249,6 +249,25 @@ public final class MatchState {
         outbox.tellBoth(message);
     }
 
+    /** A visual-only event for both players (spec 7.5). Damage is already applied; this is for the show. */
+    void show(String type, Object... fields) {
+        tellBoth(event(type, fields));
+    }
+
+    /** A visual-only event for one player, such as gold only they may know about. */
+    void show(Side to, String type, Object... fields) {
+        tell(to, event(type, fields));
+    }
+
+    private static Message event(String type, Object... fields) {
+        String[] text = new String[fields.length + 1];
+        text[0] = type;
+        for (int i = 0; i < fields.length; i++) {
+            text[i + 1] = fields[i] instanceof Double d ? Long.toString(Math.round(d)) : fields[i].toString();
+        }
+        return Message.of(MessageType.EVENT, text);
+    }
+
     ClaimableItems items() {
         return items;
     }

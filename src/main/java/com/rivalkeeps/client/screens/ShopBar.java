@@ -1,16 +1,16 @@
 package com.rivalkeeps.client.screens;
 
-import java.awt.Color;
-import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.util.List;
 
 import com.rivalkeeps.client.Catalog;
+import com.rivalkeeps.client.audio.Sound;
 import com.rivalkeeps.client.render.ScreenLayout;
-import com.rivalkeeps.shared.PowerType;
+import com.rivalkeeps.shared.EntityKind;
 import com.rivalkeeps.shared.Message;
 import com.rivalkeeps.shared.MessageType;
+import com.rivalkeeps.shared.PowerType;
 import com.rivalkeeps.shared.Side;
 import com.rivalkeeps.shared.Snapshot;
 import com.rivalkeeps.shared.TowerType;
@@ -20,7 +20,8 @@ import com.rivalkeeps.shared.UpgradeType;
 /**
  * The shop in the bottom-right box, with four tabs: Troops, Towers, Upgrades and Powers (spec 3.4).
  * Clicks and keys turn into protocol messages. Buttons you cannot afford are greyed out and do nothing.
- * The server still checks everything; the greying is only a convenience. Swing thread only.
+ * The server still checks everything; the greying is only a convenience. This class is the shop's rules;
+ * ShopPainter draws it. Swing thread only.
  */
 public final class ShopBar {
 
@@ -28,33 +29,26 @@ public final class ShopBar {
     public record Click(Message message, boolean confirm) {
     }
 
-    private enum Tab { TROOPS, TOWERS, UPGRADES, POWERS }
+    enum Tab { TROOPS, TOWERS, UPGRADES, POWERS }
 
     private static final String POWER_KEYS = "ZXCVB";
     private static final PowerType[] HOTKEY_POWERS = {
             PowerType.RALLY, PowerType.VOLLEY, PowerType.REPAIR, PowerType.TAR, PowerType.STREAK_SHIELD};
-    private static final int BUTTON_W = 66;
-    private static final int BUTTON_H = 46;
-    private static final int STEP_X = 72;
-    private static final int ITEMS_Y = 74;
-    private static final Font LABEL = new Font(Font.SANS_SERIF, Font.BOLD, 11);
-    private static final Font SMALL = new Font(Font.SANS_SERIF, Font.PLAIN, 11);
-    private static final Font TITLE = new Font(Font.SANS_SERIF, Font.BOLD, 18);
-    private static final Color PANEL = new Color(0x1E2430);
-    private static final Color BUTTON = new Color(0x2F3A4F);
-    private static final Color BUTTON_OFF = new Color(0x242A36);
-    private static final Color SELECTED = new Color(0xE8B33A);
-    private static final Color TEXT = new Color(0xF2EBD9);
-    private static final Color TEXT_OFF = new Color(0x6E7686);
-    private static final Color COOLDOWN = new Color(0x5B6B8C);
 
+    private final ShopPainter painter = new ShopPainter(this);
     private Tab tab = Tab.TROOPS;
     private TowerType selectedTower;
     private Snapshot snapshot;
     private Side mySide = Side.A;
+    private int hovered = -1;
 
     public TowerType selectedTower() {
         return selectedTower;
+    }
+
+    /** Drops the picked tower, after it has been placed. */
+    public void clearSelection() {
+        selectedTower = null;
     }
 
     /** Called every frame with the newest snapshot, so prices, levels and cooldowns are current. */
@@ -63,59 +57,18 @@ public final class ShopBar {
         mySide = me;
     }
 
-    public void draw(Graphics2D g) {
-        Rectangle box = ScreenLayout.SHOP;
-        g.setColor(PANEL);
-        g.fillRect(box.x, box.y, box.width, box.height);
-        g.setFont(TITLE);
-        g.setColor(TEXT);
-        g.drawString("SHOP  (gold " + gold() + ")", box.x + 16, box.y + 30);
-        for (Tab t : Tab.values()) {
-            Rectangle r = tabBounds(t);
-            g.setColor(t == tab ? SELECTED : BUTTON);
-            g.fillRect(r.x, r.y, r.width, r.height);
-            g.setFont(LABEL);
-            g.setColor(t == tab ? PANEL : TEXT);
-            g.drawString(t.name().charAt(0) + t.name().substring(1).toLowerCase(), r.x + 8, r.y + 15);
-        }
-        List<Enum<?>> items = itemsOfTab();
-        for (int i = 0; i < items.size(); i++) {
-            drawItem(g, itemBounds(i), items.get(i));
-        }
-        g.setFont(SMALL);
-        g.setColor(TEXT);
-        g.drawString(hint(), box.x + 16, box.y + 230);
+    public void draw(Graphics2D g, long nowMs) {
+        painter.draw(g, nowMs);
     }
 
-    private void drawItem(Graphics2D g, Rectangle r, Enum<?> item) {
-        boolean affordable = affordable(item);
-        boolean selected = item == selectedTower;
-        g.setColor(affordable ? BUTTON : BUTTON_OFF);
-        g.fillRect(r.x, r.y, r.width, r.height);
-        if (selected) {
-            g.setColor(SELECTED);
-            g.drawRect(r.x, r.y, r.width - 1, r.height - 1);
-            g.drawRect(r.x + 1, r.y + 1, r.width - 3, r.height - 3);
+    /** The mouse moved. The item under it shows its description at the bottom of the shop. */
+    public void hover(int x, int y) {
+        hovered = -1;
+        for (int i = 0; i < itemsOfTab().size(); i++) {
+            if (itemBounds(i).contains(x, y)) {
+                hovered = i;
+            }
         }
-        g.setFont(LABEL);
-        g.setColor(affordable ? TEXT : TEXT_OFF);
-        g.drawString(ShopLabels.of(item), r.x + 5, r.y + 15);
-        g.setFont(SMALL);
-        g.drawString(line2(item), r.x + 5, r.y + 29);
-        g.drawString(line3(item), r.x + 5, r.y + 42);
-        if (item instanceof PowerType p) {
-            drawCooldownBar(g, r, p);
-        }
-    }
-
-    private void drawCooldownBar(Graphics2D g, Rectangle r, PowerType p) {
-        long left = cooldownLeft(p);
-        long total = Catalog.CONFIG.powers().get(p).cooldownMs();
-        if (left <= 0 || total <= 0) {
-            return;
-        }
-        g.setColor(COOLDOWN);
-        g.fillRect(r.x, r.y + r.height + 3, (int) (r.width * left / (double) total), 4);
     }
 
     /**
@@ -124,8 +77,10 @@ public final class ShopBar {
      */
     public Click click(int x, int y) {
         for (Tab t : Tab.values()) {
-            if (tabBounds(t).contains(x, y)) {
+            if (tabBounds(t.ordinal()).contains(x, y)) {
                 tab = t;
+                hovered = -1;
+                Sound.play("tab");
                 return new Click(null, false);
             }
         }
@@ -144,8 +99,7 @@ public final class ShopBar {
         if (number < 1 || number > types.length) {
             return null;
         }
-        TroopType type = types[number - 1];
-        return affordable(type) ? buy(type) : null;
+        return heard(affordable(types[number - 1]) ? buy(types[number - 1]) : null, "recruit");
     }
 
     /** Keys Z, X, C, V and B use Rally, Volley, Repair, Tar Pit and Streak Shield. */
@@ -155,7 +109,23 @@ public final class ShopBar {
             return null;
         }
         PowerType type = HOTKEY_POWERS[index];
-        return affordable(type) && cooldownLeft(type) <= 0 ? usePower(type) : null;
+        return heard(affordable(type) && cooldownLeft(type) <= 0 ? usePower(type) : null, "buy");
+    }
+
+    /** The hotkey shown on an item's button: 1 to 8 for troops, a letter for powers, or "". */
+    static String hotkeyOf(Enum<?> item) {
+        if (item instanceof TroopType type) {
+            return Integer.toString(type.ordinal() + 1);
+        }
+        if (item instanceof PowerType type) {
+            for (int i = 0; i < HOTKEY_POWERS.length; i++) {
+                if (HOTKEY_POWERS[i] == type) {
+                    return POWER_KEYS.substring(i, i + 1);
+                }
+            }
+            return "M";
+        }
+        return "";
     }
 
     /** The Meteor cost, for the confirmation text. */
@@ -184,25 +154,45 @@ public final class ShopBar {
 
     private Click activate(Enum<?> item) {
         if (item instanceof TroopType type) {
-            return new Click(affordable(type) ? buy(type) : null, false);
+            return new Click(heard(affordable(type) ? buy(type) : null, "recruit"), false);
         }
         if (item instanceof TowerType type) {
             selectedTower = selectedTower == type ? null : type;
+            Sound.play("click");
             return new Click(null, false);
         }
         if (item instanceof UpgradeType type) {
-            return new Click(affordable(type) ? Message.of(MessageType.BUY_UPGRADE, type.name()) : null, false);
+            Message upgrade = affordable(type) ? Message.of(MessageType.BUY_UPGRADE, type.name()) : null;
+            return new Click(heard(upgrade, "upgrade"), false);
         }
         PowerType power = (PowerType) item;
         boolean ready = affordable(power) && cooldownLeft(power) <= 0;
-        return new Click(ready ? usePower(power) : null, power == PowerType.METEOR);
+        Message use = ready ? usePower(power) : null;
+        // The Meteor's own sound comes with its warning, after the player has confirmed.
+        return new Click(power == PowerType.METEOR ? use : heard(use, "buy"), power == PowerType.METEOR);
+    }
+
+    /** Plays the buy sound for a request that will be sent, or the "no" sound for one that will not. */
+    private static Message heard(Message message, String sound) {
+        Sound.play(message == null ? "deny" : sound);
+        return message;
     }
 
     private static Message buy(TroopType type) {
         return Message.of(MessageType.BUY_TROOP, type.name());
     }
 
-    private List<Enum<?>> itemsOfTab() {
+    // ---- what ShopPainter reads ----
+
+    Tab tab() {
+        return tab;
+    }
+
+    int hovered() {
+        return hovered;
+    }
+
+    List<Enum<?>> itemsOfTab() {
         return switch (tab) {
             case TROOPS -> List.<Enum<?>>of(TroopType.values());
             case TOWERS -> List.<Enum<?>>of(TowerType.values());
@@ -211,16 +201,25 @@ public final class ShopBar {
         };
     }
 
-    private long gold() {
+    long gold() {
         return snapshot == null ? 0 : snapshot.myGold();
     }
 
-    private long cooldownLeft(PowerType p) {
+    long cooldownLeft(PowerType p) {
         return snapshot == null ? 0 : snapshot.cooldowns().getOrDefault(p, 0L);
     }
 
+    /** How many of this player's troops are alive, for the "12 / 40" count. */
+    int troopsAlive() {
+        if (snapshot == null) {
+            return 0;
+        }
+        return (int) snapshot.entities().stream()
+                .filter(e -> e.kind() == EntityKind.TROOP && e.side() == mySide).count();
+    }
+
     /** This player's current level of an upgrade. */
-    private int upgradeLevel(UpgradeType type) {
+    int upgradeLevel(UpgradeType type) {
         if (snapshot == null) {
             return 0;
         }
@@ -228,65 +227,34 @@ public final class ShopBar {
         return levels.getOrDefault(type, 0);
     }
 
-    private boolean affordable(Enum<?> item) {
+    /** The price shown on the button, or -1 for an upgrade that is already at its top level. */
+    long costOf(Enum<?> item) {
         if (item instanceof TroopType type) {
-            return Catalog.CONFIG.troops().get(type).cost() <= gold();
+            return Catalog.CONFIG.troops().get(type).cost();
         }
         if (item instanceof TowerType type) {
-            return Catalog.CONFIG.towers().get(type).cost() <= gold();
+            return Catalog.CONFIG.towers().get(type).cost();
         }
         if (item instanceof UpgradeType type) {
             var def = Catalog.CONFIG.upgrades().get(type);
             int level = upgradeLevel(type);
-            return level < def.maxLevel() && def.costs().get(level) <= gold();
+            return level >= def.maxLevel() ? -1 : def.costs().get(level);
         }
-        var power = Catalog.CONFIG.powers().get((PowerType) item);
-        return power.cost() <= gold();
+        return Catalog.CONFIG.powers().get((PowerType) item).cost();
     }
 
-    private static Rectangle tabBounds(Tab t) {
+    boolean affordable(Enum<?> item) {
+        long cost = costOf(item);
+        return cost >= 0 && cost <= gold();
+    }
+
+    static Rectangle tabBounds(int index) {
         Rectangle box = ScreenLayout.SHOP;
-        return new Rectangle(box.x + 16 + t.ordinal() * 116, box.y + 38, 110, 22);
+        return new Rectangle(box.x + 22 + index * 150, box.y + 50, 142, 34);
     }
 
-    private static Rectangle itemBounds(int index) {
+    static Rectangle itemBounds(int index) {
         Rectangle box = ScreenLayout.SHOP;
-        return new Rectangle(box.x + 16 + index * STEP_X, box.y + ITEMS_Y, BUTTON_W, BUTTON_H);
-    }
-
-    private String line2(Enum<?> item) {
-        if (item instanceof TroopType type) {
-            return Long.toString(Catalog.CONFIG.troops().get(type).cost());
-        }
-        if (item instanceof TowerType type) {
-            return Long.toString(Catalog.CONFIG.towers().get(type).cost());
-        }
-        if (item instanceof UpgradeType type) {
-            var def = Catalog.CONFIG.upgrades().get(type);
-            int level = upgradeLevel(type);
-            return level >= def.maxLevel() ? "MAX" : Integer.toString(def.costs().get(level));
-        }
-        PowerType power = (PowerType) item;
-        return Long.toString(Catalog.CONFIG.powers().get(power).cost());
-    }
-
-    private String line3(Enum<?> item) {
-        if (item instanceof UpgradeType type) {
-            return "Lv " + upgradeLevel(type) + "/" + Catalog.CONFIG.upgrades().get(type).maxLevel();
-        }
-        if (item instanceof PowerType power) {
-            long left = cooldownLeft(power);
-            return left > 0 ? Math.round(left / 1000.0) + " s" : "ready";
-        }
-        return "";
-    }
-
-    private String hint() {
-        return switch (tab) {
-            case TROOPS -> "Click or press 1-8. Troops leave the gate one at a time.";
-            case TOWERS -> "Click a tower, then an empty slot on your side. Click it again to cancel.";
-            case UPGRADES -> "Click to buy the next level. Lv shows your current level.";
-            case POWERS -> "Press Z X C V B, or click. Meteor (M) asks first. Bars show cooldowns.";
-        };
+        return new Rectangle(box.x + 20 + index * 75, box.y + 92, 71, 112);
     }
 }

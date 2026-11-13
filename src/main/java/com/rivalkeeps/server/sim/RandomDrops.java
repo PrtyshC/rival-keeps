@@ -35,10 +35,14 @@ final class RandomDrops {
         switch (drop.kind()) {
             case NOTHING -> {
             }
-            case GOLD -> Economy.addGold(s, side, drop.amount());
+            case GOLD -> {
+                Economy.addGold(s, side, drop.amount());
+                s.show(side, "BONUS", "GOLD", drop.amount() * s.overtimeMultiplier());
+            }
             case MILITIA -> {
                 if (s.canSpawnTroop(side)) {
                     s.placeTroop(side, TroopType.MILITIA, Arena.spawnX(side), false);
+                    s.show(side, "BONUS", "MILITIA", 0);
                 }
             }
             case BOLT -> lightning(s, side, drop.amount());
@@ -57,6 +61,8 @@ final class RandomDrops {
         if (enemies.isEmpty()) {
             return;
         }
-        Combat.hit(s, enemies.get(s.rng().nextInt(enemies.size())), damage, side);
+        Troop struck = enemies.get(s.rng().nextInt(enemies.size()));
+        s.show("LIGHTNING", struck.x());
+        Combat.hit(s, struck, damage, side);
     }
 }

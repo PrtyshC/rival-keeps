@@ -1,34 +1,34 @@
 package com.rivalkeeps.client.render;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Optional;
 
+import com.rivalkeeps.client.audio.Sound;
 import com.rivalkeeps.shared.DropKind;
 
 /**
  * The clickable chests, relics and crates on your half of the lane (spec 3.6). The server says where
- * each one is and how long it lasts; the icon hides itself when that time is up. Clicking one claims it,
- * and the server decides the result. Swing thread only.
+ * each one is and how long it lasts; the icon hides itself when that time is up. Each one glows, bobs, and
+ * wears a ring that drains as its time runs out, so the player can see at a glance how long is left to
+ * grab it. Clicking one claims it, and the server decides the result. Swing thread only.
  */
 public final class ItemIcons {
 
-    private record Icon(long id, DropKind kind, double worldX, long expiresAtMs) {
+    private record Icon(long id, DropKind kind, double worldX, long spawnedAtMs, long expiresAtMs) {
     }
 
-    private static final int SIZE = 40;
+    private static final int SIZE = 48;
     private static final int Y = ScreenLayout.LANE_Y + 40;
-    private static final Font LABEL = new Font(Font.SANS_SERIF, Font.BOLD, 12);
-    private static final Color CHEST = new Color(0xB07A2A);
-    private static final Color RELIC = new Color(0x8E5FD0);
-    private static final Color CRATE = new Color(0xC0622B);
-    private static final Color TEXT = new Color(0xF2EBD9);
 
     private final Camera camera;
+    private final Icons art = new Icons(Theme.art());
     private final List<Icon> icons = new ArrayList<>();
 
     public ItemIcons(Camera camera) {
@@ -37,12 +37,23 @@ public final class ItemIcons {
 
     /** A new item from the server. expiresInMs counts from now. */
     public void spawn(long id, DropKind kind, double worldX, long expiresInMs, long nowMs) {
-        icons.add(new Icon(id, kind, worldX, nowMs + expiresInMs));
+        icons.add(new Icon(id, kind, worldX, nowMs, nowMs + expiresInMs));
+        Sound.play("item_spawn");
     }
 
     /** The server removed an item, because it was claimed or ran out. */
     public void gone(long id) {
         icons.removeIf(icon -> icon.id() == id);
+    }
+
+    /** The kind of an item, for the claim effect, or null if it is not here. */
+    public DropKind kindOf(long id) {
+        for (Icon icon : icons) {
+            if (icon.id() == id) {
+                return icon.kind();
+            }
+        }
+        return null;
     }
 
     public void draw(Graphics2D g, long nowMs) {
@@ -51,12 +62,30 @@ public final class ItemIcons {
                 continue;
             }
             Rectangle r = bounds(icon);
-            g.setColor(colorOf(icon.kind()));
-            g.fillRoundRect(r.x, r.y, r.width, r.height, 8, 8);
-            g.setColor(TEXT);
-            g.setFont(LABEL);
-            g.drawString(nameOf(icon.kind()), r.x - 4, r.y + r.height + 14);
-            g.drawString(Math.max(1, Math.round((icon.expiresAtMs() - nowMs) / 1000.0)) + " s", r.x + 4, r.y - 4);
+            int cx = r.x + r.width / 2;
+            int cy = r.y + r.height / 2;
+            double left = (icon.expiresAtMs() - nowMs) / (double) (icon.expiresAtMs() - icon.spawnedAtMs());
+            Color tint = colorOf(icon.kind());
+            // The glow beats faster in the last third, the same way the minigame timer does.
+            double beat = Math.sin(nowMs / (left < 0.34 ? 70.0 : 190.0));
+            int glow = 30 + (int) (6 * beat);
+            g.setColor(new Color(tint.getRed(), tint.getGreen(), tint.getBlue(), 70));
+            g.fillOval(cx - glow, cy - glow, 2 * glow, 2 * glow);
+            g.setStroke(new BasicStroke(4f));
+            g.setColor(Theme.INK);
+            g.drawOval(cx - 27, cy - 27, 54, 54);
+            g.setColor(left < 0.34 ? Theme.DANGER : tint);
+            g.drawArc(cx - 27, cy - 27, 54, 54, 90, (int) (360 * left));
+            g.setStroke(new BasicStroke(1f));
+            int bob = (int) (3 * Math.sin(nowMs / 230.0 + icon.id()));
+            Optional<BufferedImage> image = art.of(icon.kind());
+            if (image.isPresent()) {
+                SpriteDraw.fit(g, image.get(), cx - 19, cy - 19 + bob, 38);
+            } else {
+                g.setColor(tint);
+                g.fillRoundRect(cx - 14, cy - 14 + bob, 28, 28, 8, 8);
+            }
+            Theme.centered(g, nameOf(icon.kind()), cx, r.y + r.height + 20, Theme.font(13), Theme.TEXT);
         }
     }
 
@@ -78,14 +107,14 @@ public final class ItemIcons {
 
     private Rectangle bounds(Icon icon) {
         int cx = (int) Math.round(camera.screenX(icon.worldX()));
-        return new Rectangle(cx - SIZE / 2, Y, SIZE, SIZE);
+        return new Rectangle(cx - SIZE / 2 - 6, Y - 6, SIZE + 12, SIZE + 12);
     }
 
     private static Color colorOf(DropKind kind) {
         return switch (kind) {
-            case RELIC -> RELIC;
-            case CRATE -> CRATE;
-            default -> CHEST;
+            case RELIC -> new Color(0xC47CE8);
+            case CRATE -> new Color(0xF08A3C);
+            default -> Theme.GOLD;
         };
     }
 

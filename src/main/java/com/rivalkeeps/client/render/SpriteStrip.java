@@ -18,10 +18,14 @@ public final class SpriteStrip {
     }
 
     public static SpriteStrip split(BufferedImage strip) {
-        int size = strip.getHeight();
+        return split(strip, strip.getHeight());
+    }
+
+    /** For strips whose frames are not square, such as the trees: every frame is frameWidth wide. */
+    public static SpriteStrip split(BufferedImage strip, int frameWidth) {
         List<BufferedImage> frames = new ArrayList<>();
-        for (int x = 0; x + size <= strip.getWidth(); x += size) {
-            frames.add(strip.getSubimage(x, 0, size, size));
+        for (int x = 0; x + frameWidth <= strip.getWidth(); x += frameWidth) {
+            frames.add(strip.getSubimage(x, 0, frameWidth, strip.getHeight()));
         }
         return new SpriteStrip(List.copyOf(frames));
     }
