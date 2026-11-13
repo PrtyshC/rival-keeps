@@ -1,0 +1,14 @@
+[Unit]
+Description=Rival Keeps game server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=rivalkeeps
+WorkingDirectory=/opt/rivalkeeps
+ExecStart=/usr/bin/java -Xmx512m -cp /opt/rivalkeeps/rival-keeps-1.0-all.jar com.rivalkeeps.server.ServerMain --port 5555 --db /opt/rivalkeeps/data/rivalkeeps.db
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -115,6 +115,7 @@ More detail, including the thread table and what happens in one tick, is in [doc
 pom.xml                 Maven build (Java 21, SQLite JDBC, JUnit 5, Surefire, Shade)
 run-*.bat, run-*.sh     Launchers (Windows and Linux/macOS)
 docs/architecture.md    Threads, locks, and one tick in detail
+deploy/                 Putting the server online and building the Windows player download (see deploy/DEPLOY.md)
 assets/                 Art, fonts, sounds and music (see assets/README.md)
 data/                   The SQLite database, created at runtime (git-ignored)
 logs/                   One log file per run (git-ignored)

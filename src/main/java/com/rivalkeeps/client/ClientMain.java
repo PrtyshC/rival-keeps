@@ -3,6 +3,7 @@ package com.rivalkeeps.client;
 import java.io.IOException;
 
 import javax.swing.JFrame;
+import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
 import com.rivalkeeps.client.audio.Sound;
@@ -48,12 +49,27 @@ public final class ClientMain {
         } catch (IOException e) {
             System.err.println("Could not connect to " + host + ":" + port + " (" + e.getMessage() + ")");
             LOG.severe("could not connect to " + host + ":" + port + ": " + e.getMessage());
+            showUnreachable(host, port);
             System.exit(1);
             return;
         }
         LOG.info("connected to " + host + ":" + port);
         server.send(Message.of(MessageType.HELLO, Integer.toString(Protocol.VERSION)));
         SwingUtilities.invokeLater(() -> openWindow(server));
+    }
+
+    /** Players see a message, not a silent exit. Swing is touched only on the Event Dispatch Thread. */
+    private static void showUnreachable(String host, int port) {
+        try {
+            SwingUtilities.invokeAndWait(() -> JOptionPane.showMessageDialog(null,
+                    "Could not reach the game server at " + host + ":" + port + ".\n"
+                            + "Check your internet connection, then try again. The server may be restarting.",
+                    TITLE, JOptionPane.ERROR_MESSAGE));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            LOG.warning("could not show the error dialog: " + e.getMessage());
+        }
     }
 
     private static void openWindow(ServerConnection server) {

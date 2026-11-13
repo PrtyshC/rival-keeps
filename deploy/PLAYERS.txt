@@ -1,0 +1,10 @@
+RIVAL KEEPS
+===========
+
+1. Unzip this folder anywhere.
+2. Double-click RivalKeeps.exe.
+3. Make an account (any name of 3 to 16 letters, numbers or _), then log in.
+4. Choose Random match to wait for another player, or Play vs AI and pick a level.
+
+The game needs an internet connection to the game server. Nothing else to install.
+If Windows says it does not recognise the app, click "More info", then "Run anyway".
