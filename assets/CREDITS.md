@@ -6,7 +6,7 @@ Every piece of art, sound, music and type in Rival Keeps, where it came from, an
 
 | Pack | Used for | Link | License | In Git? |
 |---|---|---|---|---|
-| Tiny Swords (Free Pack) by Pixel Frog | Everything you see: castles, towers, troops, effects, terrain, and all UI panels, buttons, ribbons, icons and portraits | https://pixelfrog-assets.itch.io/tiny-swords | Pixel Frog's license: free to use and modify, no redistribution | No. Download it (see `assets/README.md`) |
+| Tiny Swords (Free Pack) by Pixel Frog | Everything you see: castles, towers, troops, effects, terrain, and all UI panels, buttons, ribbons, icons and portraits | https://pixelfrog-assets.itch.io/tiny-swords | Pixel Frog's license: free to use and modify, no redistribution | Yes |
 
 The whole game uses this one pack, so it has one style. Three things the pack does not have are drawn in code in the pack's colours: the Griffin Rider's wings, the Tar Pit icon, and the arrow shapes on the minigame keys.
 

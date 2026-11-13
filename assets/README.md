@@ -6,19 +6,15 @@
 | `sounds/` | 53 sound effects, WAV | Yes |
 | `music/` | 5 music tracks, WAV | Yes |
 | `tools/` | `build_audio.py`, which made the WAV files | Yes |
-| `third_party/tiny_swords/` | The art pack | **No.** Download it, see below |
+| `third_party/tiny_swords/` | The art pack, by Pixel Frog | Yes |
 
 See `CREDITS.md` for every source and license.
 
-## The one thing you must download: Tiny Swords (Free Pack), by Pixel Frog
+## The art: Tiny Swords (Free Pack), by Pixel Frog
 
-The pack's license does not allow redistribution, so it is not in this repository.
+The pack lives in `third_party/tiny_swords/`. Its license allows free use and modification, but not redistribution. Original pack: https://pixelfrog-assets.itch.io/tiny-swords
 
-1. Go to https://pixelfrog-assets.itch.io/tiny-swords and download the Free Pack (name your own price; $0 works).
-2. Unzip it so these folders sit directly inside `assets/third_party/tiny_swords/`:
-   `Buildings`, `Units`, `Terrain`, `Particle FX`, `UI Elements`.
-
-The game still runs without the pack. It then draws plain coloured shapes instead of the art.
+If the folder is missing, the game still runs. It draws plain coloured shapes instead of the art.
 
 ## Rebuilding the sounds (optional)
 
