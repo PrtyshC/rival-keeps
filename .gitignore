@@ -8,13 +8,10 @@ data/*.db-*
 .classpath
 .settings/
 
-# Tiny Swords Free Pack: not CC0, must not be pushed (plan 4.1)
-assets/third_party/tiny_swords/
-Tiny Swords (Free Pack).zip
-
 # Playtest logs, one file per run
 logs/
 
-# Kenney source packs: only needed to rebuild the sounds (assets/README.md). The built WAVs are tracked.
-assets/third_party/kenney/*/
+# Downloaded archives used to make the sound files. Not needed to build or run
+Tiny Swords (Free Pack).zip
 kenney_*.zip
+assets/third_party/kenney/*/

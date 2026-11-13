@@ -1,7 +1,8 @@
 @echo off
 cd /d "%~dp0"
-rem The game needs Java 21. Change this one line if Java 21 is installed somewhere else.
-set "JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-21.0.8.9-hotspot"
-if not exist "%JAVA_HOME%\bin\java.exe" (echo Java 21 not found at "%JAVA_HOME%". Edit JAVA_HOME in this file. & exit /b 1)
-set "PATH=%JAVA_HOME%\bin;%PATH%"
-java -cp target\rival-keeps-1.0-all.jar com.rivalkeeps.server.ServerMain --port 5555 --db data\rivalkeeps.db
+rem Finds Java 21: JAVA_HOME first, then a Temurin 21 install, then whatever "java" is on PATH.
+set "JAVA=java"
+if defined JAVA_HOME if exist "%JAVA_HOME%\bin\java.exe" set "JAVA=%JAVA_HOME%\bin\java.exe"
+if "%JAVA%"=="java" for /d %%D in ("%ProgramFiles%\Eclipse Adoptium\jdk-21*") do set "JAVA=%%~D\bin\java.exe"
+"%JAVA%" -cp rival-keeps-1.0-all.jar com.rivalkeeps.server.ServerMain --port 5555 --db data\rivalkeeps.db
+if errorlevel 1 pause

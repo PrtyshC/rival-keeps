@@ -54,6 +54,10 @@
               <transformers>
                 <!-- Keeps the JDBC driver registration file, so DriverManager finds SQLite in the fat jar. -->
                 <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+                <!-- Double-clicking the jar opens the player window. The server is started with -cp and ServerMain. -->
+                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                  <mainClass>com.rivalkeeps.client.ClientMain</mainClass>
+                </transformer>
               </transformers>
             </configuration>
           </execution>

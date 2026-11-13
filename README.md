@@ -1,15 +1,23 @@
 # Rival Keeps
 
-A real-time, two-player castle siege game in Java, built as a solo project for NYU CS6103 (Java).
+A real-time, two-player castle siege game written in Java.
 
 Two rival lords each hold a castle at opposite ends of a battlefield. Gold comes from skill: you earn it by typing arrow-key sequences fast and without mistakes. You spend it on troops to attack, towers to defend, upgrades to grow stronger, and powers to swing a fight. The first lord to destroy the other's castle wins. A ruinously expensive meteor can end the match in one blow.
 
-## Requirements
+## Quick start (players)
+
+1. Install **Java 21** (Temurin 21 from https://adoptium.net is the easiest).
+2. Download the game zip from the Releases page and unzip it.
+3. Double-click `run-client.bat` (Windows) or run `./run-client.sh` (Linux and macOS).
+4. Register an account, then click **Random match** to play the AI, or add a friend and challenge them.
+
+To play someone over the internet, the host runs the server and gives you its address. Open `run-client.bat`, change `HOST=localhost` to that address, and save. (On Linux or macOS, run `HOST=that-address ./run-client.sh`.)
+
+## Requirements (building from source)
 
 - **JDK 21** (Temurin 21 recommended). Java 8 will not work.
 - **Maven 3.9 or newer**
-- Windows for the `.bat` launchers. The Java code itself runs anywhere.
-- The **Tiny Swords** art pack, downloaded separately. See [assets/README.md](assets/README.md). Without it the game still runs, with plain shapes instead of art.
+- The `.bat` launchers are for Windows, and `.sh` launchers for Linux and macOS. The Java code runs anywhere.
 
 Check your setup:
 
@@ -24,23 +32,21 @@ mvn -version
 mvn clean package
 ```
 
-This runs the tests (about 2 minutes) and makes `target\rival-keeps-1.0-all.jar`, which holds the game and the SQLite driver.
+This runs the tests (about 2 minutes) and makes `target/rival-keeps-1.0-all.jar`, which holds the game and the SQLite driver. The jar opens the player window when you double-click it.
 
 ## Run
 
 | Script | What it starts |
 |---|---|
-| `run-server.bat` | The game server on port 5555. It creates `data\rivalkeeps.db` on first run |
-| `run-client.bat` | One player's window. Run it once per player |
+| `run-server.bat` / `run-server.sh` | The game server on port 5555. It creates `data/rivalkeeps.db` on first run |
+| `run-client.bat` / `run-client.sh` | One player's window. Run it once per player |
 | `run-bots.bat` | The stress test: 40 headless bots playing 20 matches at once |
+
+The launchers look for Java 21 in `JAVA_HOME` first, then in a standard Temurin install, then on `PATH`.
 
 To play two players on one PC: start the server, start two clients, and register two accounts. Then add each other as friends or challenge by user name.
 
 To play alone: click **Random match**. After 15 seconds with no opponent, you play the AI lord (Lord Varek).
-
-To play over a network, edit `run-client.bat` and change `--host localhost` to the server's address.
-
-The `.bat` files set `JAVA_HOME` to a Temurin 21 path. Change that one line if your JDK is somewhere else.
 
 ## Controls
 
@@ -107,9 +113,9 @@ More detail, including the thread table and what happens in one tick, is in [doc
 
 ```
 pom.xml                 Maven build (Java 21, SQLite JDBC, JUnit 5, Surefire, Shade)
-run-*.bat               Launchers
+run-*.bat, run-*.sh     Launchers (Windows and Linux/macOS)
 docs/architecture.md    Threads, locks, and one tick in detail
-assets/                 Fonts, sounds, music, and the downloaded art pack (see assets/README.md)
+assets/                 Art, fonts, sounds and music (see assets/README.md)
 data/                   The SQLite database, created at runtime (git-ignored)
 logs/                   One log file per run (git-ignored)
 src/main/resources/db/  schema.sql and seed.sql (every game number)
@@ -155,7 +161,7 @@ The tests cover the rules engine tick by tick, the protocol, the database transa
 
 - **Passwords travel over plain TCP.** They are Base64-encoded so they cannot break the protocol, but that is not encryption. Passwords are stored hashed (PBKDF2, salted). Do not reuse a real password.
 - Login tokens live in the server's memory. Restarting the server logs everyone out and ends running matches.
-- The Tiny Swords pack may not be redistributed, so it must be downloaded separately.
+- The Tiny Swords art is included for play. Its license allows free use and modification, but not redistribution. Ask Pixel Frog before reusing the art anywhere else.
 - The Griffin Rider, Battering Ram and Sapper have no sprite of their own in the pack. They reuse other units (an archer with wings, a pawn with a log, a pawn with a pickaxe).
 - Balance numbers are first values and have not been tuned with many human playtests.
 - One battlefield size (1280 x 720). The window cannot be resized.
