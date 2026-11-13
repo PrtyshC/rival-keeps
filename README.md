@@ -1,16 +1,15 @@
 # Rival Keeps
 
-A real-time two-player castle siege game in Java. Two feudal lords each hold a castle at opposite ends of a battlefield. You earn gold by typing arrow-key sequences quickly and without mistakes, then spend it on troops, towers, upgrades, and powers. The first lord to destroy the other's castle wins.
+A real-time, two-player castle siege game in Java, built as a solo project for NYU CS6103 (Java).
 
-Built as a solo project for NYU CS6103 (Java). The full build plan is in [spec](spec).
-
-**Status:** Phase 0 (setup and skeleton). The project builds, runs its one test, and opens an empty window. Game logic, networking, and the database come in later phases.
+Two rival lords each hold a castle at opposite ends of a battlefield. Gold comes from skill: you earn it by typing arrow-key sequences fast and without mistakes. You spend it on troops to attack, towers to defend, upgrades to grow stronger, and powers to swing a fight. The first lord to destroy the other's castle wins. A ruinously expensive meteor can end the match in one blow.
 
 ## Requirements
 
 - **JDK 21** (Temurin 21 recommended). Java 8 will not work.
 - **Maven 3.9 or newer**
-- Windows is the primary target. The batch files are Windows-only.
+- Windows for the `.bat` launchers. The Java code itself runs anywhere.
+- The **Tiny Swords** art pack, downloaded separately. See [assets/README.md](assets/README.md). Without it the game still runs, with plain shapes instead of art.
 
 Check your setup:
 
@@ -25,30 +24,104 @@ mvn -version
 mvn clean package
 ```
 
-This runs the tests and produces `target\rival-keeps-1.0-all.jar`, which contains the game and the SQLite driver.
+This runs the tests (about 2 minutes) and makes `target\rival-keeps-1.0-all.jar`, which holds the game and the SQLite driver.
 
 ## Run
 
 | Script | What it starts |
 |---|---|
-| `run-server.bat` | The game server on port 5555 (stub in Phase 0; prints `started`) |
-| `run-client.bat` | The Swing client, an empty 1280×720 window (Phase 0) |
-| `run-bots.bat` | Headless test bots (stub in Phase 0; prints `started`) |
+| `run-server.bat` | The game server on port 5555. It creates `data\rivalkeeps.db` on first run |
+| `run-client.bat` | One player's window. Run it once per player |
+| `run-bots.bat` | The stress test: 40 headless bots playing 20 matches at once |
 
-The batch files call `java -cp target\rival-keeps-1.0-all.jar ...`, so `java` must resolve to JDK 21 on your PATH.
+To play two players on one PC: start the server, start two clients, and register two accounts. Then add each other as friends or challenge by user name.
+
+To play alone: click **Random match**. After 15 seconds with no opponent, you play the AI lord (Lord Varek).
+
+To play over a network, edit `run-client.bat` and change `--host localhost` to the server's address.
+
+The `.bat` files set `JAVA_HOME` to a Temurin 21 path. Change that one line if your JDK is somewhere else.
+
+## Controls
+
+| Input | Action |
+|---|---|
+| Arrow keys | The minigame. Type the sequence shown to earn gold |
+| Mouse | Shop tabs and buttons. Click a tower, then a glowing slot, to build. Click your own building to sell it |
+| 1 to 8 | Buy a troop |
+| Z, X, C, V, B | Rally Horn, Arrow Volley, Repair Crews, Tar Pit, Streak Shield |
+| M | Meteor (asks first) |
+| Click a glowing item on your half | Claim a chest, relic or crate |
+| Esc | Menu: sound and music volume, surrender |
+| Enter | "Yes" in a confirmation box |
+
+## How a match works
+
+- Each completed sequence pays gold. A streak makes sequences longer and pays up to 3 times as much.
+- One wrong key, or running out of time, breaks the streak.
+- Each completed sequence also rolls for a bonus: extra gold, a free militia, a lightning bolt, or a clickable item.
+- From 6:00 on, all gold is doubled (overtime), so matches end.
+- A match pauses for up to 60 seconds if a player's connection drops, and continues when they return.
+- A player who does nothing for 90 seconds forfeits.
+
+All game numbers (costs, health, damage, timings) live in `src/main/resources/db/seed.sql`, not in code.
+
+## Architecture
+
+```
+   +-------------------+         TCP, text lines          +-------------------------------+
+   |  Client (Swing)   | <------------------------------> |            Server             |
+   |  Player A         |                                  |                               |
+   +-------------------+                                  |  Acceptor thread              |
+                                                          |  ClientConnection x N         |
+   +-------------------+                                  |   (reader + writer threads)   |
+   |  Client (Swing)   | <------------------------------> |  SessionRegistry (who is on)  |
+   |  Player B         |                                  |  ChallengeService, Friends    |
+   +-------------------+                                  |  MatchmakingQueue (random)    |
+                                                          |  MatchManager                 |
+   +-------------------+                                  |   Match x M (tick every 50ms) |
+   |  BotMain          | <------------------------------> |  DbWriter (1 thread)          |
+   |  (fake players)   |                                  |  ReadPool (3 connections)     |
+   +-------------------+                                  +---------------+---------------+
+                                                                          | JDBC
+                                                                   +------+------+
+                                                                   | SQLite file |
+                                                                   +-------------+
+```
+
+**The server is in charge.** Clients only send what the player wants to do. The server checks every request, runs the simulation, and sends back what happened. A client cannot invent gold, a streak, or a win.
+
+More detail, including the thread table and what happens in one tick, is in [docs/architecture.md](docs/architecture.md).
+
+## Advanced Java concepts used
+
+| Concept | Where |
+|---|---|
+| **Concurrency** | A tick thread pool runs every match. One `ReentrantLock` per match. Player state changes by compare-and-set (`AtomicReference`). Lock-free request queues. A single database writer thread. A fixed pool of read connections |
+| **Networking** | Plain `ServerSocket` and `Socket`, a text line protocol, a reader and a writer thread per client, heartbeats, and reconnect by token |
+| **JDBC** | SQLite with prepared statements only. The match result, its events and both rating changes are saved in one transaction, with optimistic locking and retry |
+| **Swing GUI** | Custom painting at 60 fps on the Event Dispatch Thread, sprite animation, snapshot interpolation, and a particle pool |
+| Also | Records, sealed interfaces, enums, generics, lambdas, streams, `CompletableFuture`, `java.util.logging`, JUnit 5 |
 
 ## Project layout
 
 ```
 pom.xml                 Maven build (Java 21, SQLite JDBC, JUnit 5, Surefire, Shade)
+run-*.bat               Launchers
+docs/architecture.md    Threads, locks, and one tick in detail
+assets/                 Fonts, sounds, music, and the downloaded art pack (see assets/README.md)
+data/                   The SQLite database, created at runtime (git-ignored)
+logs/                   One log file per run (git-ignored)
+src/main/resources/db/  schema.sql and seed.sql (every game number)
 src/main/java/com/rivalkeeps/
-  client/               Swing client (ClientMain)
-  server/               Game server (ServerMain)
-  bot/                  Headless test bots (BotMain)
-  shared/               Protocol and game data shared by client and server (empty for now)
-src/test/java/          JUnit tests
-assets/                 Art, sound, and font files (added in later phases)
-data/                   SQLite database, created at runtime (git-ignored)
+  shared/               The protocol and game data types, used by client, server and bots
+  server/               Connections, lobby, friends, matchmaking, matches, reconnects
+  server/sim/           The rules engine: pure logic, no threads, no I/O
+  server/db/            Database access
+  server/ai/            The AI lord
+  client/               The Swing app: screens/, render/, audio/, net/, ui/
+  bot/                  Headless test players
+src/test/java/          JUnit tests (273)
 ```
 
 ## Libraries
@@ -60,12 +133,29 @@ data/                   SQLite database, created at runtime (git-ignored)
 | Maven Surefire | Runs the tests |
 | Maven Shade | Builds the single runnable jar |
 
-Logging uses `java.util.logging` from the standard library. No other libraries are used.
+Logging uses `java.util.logging`. Sound uses `javax.sound.sampled`. No game engine, no Spring, no other library.
 
-## Art and credits
+Python (`numpy`, `scipy`, `soundfile`) was used once, outside the game, to convert sound files to WAV. See `assets/tools/build_audio.py`.
 
-Art, sound, and fonts are not in the repository yet. `assets/CREDITS.md` will list each pack, its link, and its license when they are added.
+## Art, sound and font credits
+
+Art: **Tiny Swords** by Pixel Frog. Music: **RandomMind** and **cynicmusic** (CC0, OpenGameArt). Sound effects: **Kenney** and **artisticdude** (CC0). Font: **Pixelify Sans** (OFL).
+
+The full list, with links and licenses, is in [assets/CREDITS.md](assets/CREDITS.md).
+
+## Tests
+
+```
+mvn test
+```
+
+The tests cover the rules engine tick by tick, the protocol, the database transaction (including a forced failure that must roll back), concurrency (two challenges racing for one player), full matches over real sockets, pause and reconnect, a hostile client, and a bot stress run.
 
 ## Known limits
 
-- Passwords will travel over plain TCP. This is a known limit of the course project and will be stated in the presentation.
+- **Passwords travel over plain TCP.** They are Base64-encoded so they cannot break the protocol, but that is not encryption. Passwords are stored hashed (PBKDF2, salted). Do not reuse a real password.
+- Login tokens live in the server's memory. Restarting the server logs everyone out and ends running matches.
+- The Tiny Swords pack may not be redistributed, so it must be downloaded separately.
+- The Griffin Rider, Battering Ram and Sapper have no sprite of their own in the pack. They reuse other units (an archer with wings, a pawn with a log, a pawn with a pickaxe).
+- Balance numbers are first values and have not been tuned with many human playtests.
+- One battlefield size (1280 x 720). The window cannot be resized.
