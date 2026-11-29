@@ -8,16 +8,16 @@ The server runs on one small Oracle Cloud VM. Players get a Windows folder that 
 2. Create an instance: **Compute, Instances, Create**.
    - Image: **Canonical Ubuntu 24.04**.
    - Shape: **VM.Standard.E2.1.Micro** (Always Free, 1 GB RAM).
-   - Networking: assign a public IPv4 address.
+   - Networking: first run **Networking, Virtual cloud networks, Start VCN Wizard, Create VCN with Internet Connectivity**. Then select that network and its **public** subnet here, and turn on **Assign a public IPv4 address**.
    - SSH keys: let Oracle generate a key pair and save the private key.
 3. Reserve the public IP so it doesn't change: **Networking, IP Management, Reserved Public IPs**. Create one and attach it to the instance.
 4. Open port 5555 in the cloud firewall: **Networking, Virtual Cloud Networks**, your VCN, **Security Lists**, the default list. Add an ingress rule with source `0.0.0.0/0`, protocol TCP, destination port `5555`.
 5. Open port 5555 on the server too. Ubuntu images on Oracle have a local firewall that blocks everything except SSH. Connect and run:
    ```
    ssh -i key.pem ubuntu@VM_IP
-   sudo iptables -L INPUT --line-numbers      # find the REJECT line
-   sudo iptables -I INPUT 6 -p tcp --dport 5555 -j ACCEPT   # use the number before the REJECT line
-   sudo apt install -y iptables-persistent && sudo netfilter-persistent save
+   sudo iptables -I INPUT 1 -p tcp --dport 5555 -j ACCEPT   # position 1 puts it above Oracle's REJECT rule
+   sudo DEBIAN_FRONTEND=noninteractive apt install -y iptables-persistent
+   sudo netfilter-persistent save
    ```
 
 ## 2. Server software
@@ -37,6 +37,12 @@ From your PC (PowerShell, in the project folder, after `mvn clean package`):
 
 ```
 scp -i key.pem target\rival-keeps-1.0-all.jar deploy\backup.sh deploy\rivalkeeps.service ubuntu@VM_IP:/tmp/
+```
+
+If `ssh` or `scp` refuses the key with "UNPROTECTED PRIVATE KEY FILE", lock the key to your Windows user, then retry:
+
+```
+icacls key.pem /inheritance:r /grant:r "$($env:USERNAME):R"
 ```
 
 On the VM:
@@ -62,6 +68,12 @@ sudo crontab -u rivalkeeps -e
 15 4 * * * /opt/rivalkeeps/backup.sh
 ```
 
+Test it once, from a folder the service user can read:
+
+```
+sudo -u rivalkeeps sh -c 'cd /opt/rivalkeeps && ./backup.sh'
+```
+
 ## 3. DuckDNS name
 
 1. Go to duckdns.org and sign in with an account (Google or GitHub, for example).
@@ -81,17 +93,21 @@ Test-NetConnection your-name.duckdns.org -Port 5555
 ## 5. Build the player download
 
 ```
+$env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-21.0.8.9-hotspot"
 mvn clean package
 deploy\build-client-bundle.bat your-name.duckdns.org
 ```
 
-This writes `build\client-bundle\RivalKeeps-Windows.zip`. It contains Java and the art, and it connects to your server with no setup. Share the zip with testers through Google Drive or Discord. The zip already includes `PLAYERS.txt`, a short guide for testers.
+Maven on this PC defaults to Java 8, so set `JAVA_HOME` to your Temurin 21 folder first. The bundle script finds Temurin 21 on its own if `JAVA_HOME` is wrong.
+
+This writes `build\client-bundle\RivalKeeps-Windows.zip`, about 85 MB. It contains Java and the art, and it connects to your server with no setup. Share it through Google Drive. Discord's upload limit is too small for it. The zip already includes `PLAYERS.txt`, a short guide for testers.
 
 Check it once on your phone hotspot: unzip, double-click `RivalKeeps.exe`, and log in.
 
 ## 6. Keep an eye on it
 
 - Create a free UptimeRobot monitor: type **Port**, host `your-name.duckdns.org`, port `5555`, every 5 minutes. It emails you when the server is down.
+- Oracle may stop Always Free instances that stay idle for a long time. Check the instance is still running now and then. Oracle's rule has changed over time, so read the current **Idle Compute Instances** section at docs.oracle.com/en-us/iaas/Content/FreeTier/resourceref.htm. Upgrading the account to Pay As You Go is the usual way to avoid this, but check Oracle's current terms first.
 - Read the logs with `journalctl -u rivalkeeps -f`, or open the files in `/opt/rivalkeeps/logs`.
 - Copy a backup off the VM now and then, for example `scp -i key.pem ubuntu@VM_IP:/opt/rivalkeeps/backups/*.db .`.
 
@@ -103,7 +119,17 @@ Deploys restart the server, which logs everyone out and ends running matches. Wa
 mvn clean package
 scp -i key.pem target\rival-keeps-1.0-all.jar ubuntu@VM_IP:/tmp/
 # on the VM:
-sudo mv /tmp/rival-keeps-1.0-all.jar /opt/rivalkeeps/ && sudo chown rivalkeeps:rivalkeeps /opt/rivalkeeps/rival-keeps-1.0-all.jar
+sudo -u rivalkeeps sh -c 'cd /opt/rivalkeeps && ./backup.sh' &&
+sudo cp -p /opt/rivalkeeps/rival-keeps-1.0-all.jar /opt/rivalkeeps/previous.jar &&
+sudo mv /tmp/rival-keeps-1.0-all.jar /opt/rivalkeeps/ &&
+sudo chown rivalkeeps:rivalkeeps /opt/rivalkeeps/rival-keeps-1.0-all.jar &&
+sudo systemctl restart rivalkeeps
+```
+
+To roll back the jar (this does not undo database changes):
+
+```
+sudo cp -p /opt/rivalkeeps/previous.jar /opt/rivalkeeps/rival-keeps-1.0-all.jar
 sudo systemctl restart rivalkeeps
 ```
 

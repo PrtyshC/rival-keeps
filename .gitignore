@@ -16,3 +16,7 @@ Tiny Swords (Free Pack).zip
 kenney_*.zip
 assets/third_party/kenney/*/
 build/
+
+# Private keys
+*.pem
+*.key

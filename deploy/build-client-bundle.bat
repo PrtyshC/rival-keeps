@@ -7,9 +7,9 @@ set "SERVER=%~1"
 if "%SERVER%"=="" (echo Usage: deploy\build-client-bundle.bat server-address & exit /b 1)
 cd /d "%~dp0.."
 
-rem Finds a JDK 21 with jpackage: JAVA_HOME first, then a Temurin 21 install.
+rem Finds a JDK with jpackage: JAVA_HOME first, then a Temurin 21 install. JAVA_HOME is often Java 8 for Maven.
 set "JDK=%JAVA_HOME%"
-if not defined JDK for /d %%D in ("%ProgramFiles%\Eclipse Adoptium\jdk-21*") do set "JDK=%%~D"
+if not exist "%JDK%\bin\jpackage.exe" for /d %%D in ("%ProgramFiles%\Eclipse Adoptium\jdk-21*") do set "JDK=%%~D"
 if not exist "%JDK%\bin\jpackage.exe" (echo jpackage not found. Set JAVA_HOME to a JDK 21. & exit /b 1)
 
 set "JAR=target\rival-keeps-1.0-all.jar"
