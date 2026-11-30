@@ -1,0 +1,12 @@
+rivalkeeps.duckdns.org {
+	root * /srv/rivalkeeps
+	encode gzip
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		X-Frame-Options DENY
+	}
+	@downloads path /downloads/*
+	header @downloads Content-Disposition attachment
+	file_server
+}

@@ -135,12 +135,44 @@ sudo systemctl restart rivalkeeps
 
 If a change alters the network protocol, testers with the old download can't connect. Send them a new zip.
 
-## 8. When the project is finished
+## 8. Website and Mac downloads
+
+`https://rivalkeeps.duckdns.org` is served by Caddy from `/srv/rivalkeeps` on the same VM. Ports 80 and 443 are open in the Oracle security list and in iptables, added like 5555. Caddy gets and renews the HTTPS certificate itself.
+
+Mac downloads: get Temurin 21 JRE `.tar.gz` files for macOS (aarch64 and x64) from adoptium.net, check their SHA-256, then run this once for each, from the project folder:
+
+```
+python -I deploy/build-mac-bundle.py jre.tar.gz build/mac-bundle/RivalKeeps-Mac-AppleSilicon.tar.gz . target/rival-keeps-1.0-all.jar
+```
+
+The Intel one is named `RivalKeeps-Mac-Intel.tar.gz`. Neither has been tried on a real Mac yet.
+
+First setup on the VM, with `deploy/Caddyfile` copied to `/tmp`:
+
+```
+sudo apt install -y caddy
+sudo iptables -I INPUT 1 -p tcp --dport 80 -j ACCEPT
+sudo iptables -I INPUT 1 -p tcp --dport 443 -j ACCEPT
+sudo netfilter-persistent save
+sudo mkdir -p /srv/rivalkeeps /etc/systemd/system/caddy.service.d
+# Low priority and a memory cap, so downloads never starve the game.
+printf '[Service]
+Nice=10
+CPUWeight=20
+MemoryMax=250M
+' | sudo tee /etc/systemd/system/caddy.service.d/rivalkeeps.conf
+sudo install -m 644 /tmp/Caddyfile /etc/caddy/Caddyfile
+sudo systemctl daemon-reload && sudo systemctl restart caddy
+```
+
+To update the site, copy `deploy/site` and a `downloads` folder with the three files into `/srv/rivalkeeps`. The game server does not need a restart.
+
+## 9. When the project is finished
 
 Terminate the instance and release the reserved IP. Otherwise they keep running and may be reclaimed or charged later. Delete the DuckDNS subdomain if you no longer need it.
 
 ## Security notes
 
 - Passwords travel over plain TCP. Give testers throwaway passwords.
-- Only port 5555 and SSH are open. Keep the SSH key private.
+- Only ports 5555, 80, 443 and SSH are open. Keep the SSH key private.
 - The VM is a playtest server, not a production service. Don't reuse real passwords.

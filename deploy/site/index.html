@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="soft" data-buttons="solid" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rival Keeps: a castle siege game for two players</title>
+<meta name="description" content="Type arrow keys to earn gold, build an army and a tower line, and destroy the rival lord's castle. Free download for Windows and Mac.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Rival Keeps: a castle siege game for two players">
+<meta property="og:description" content="Earn gold by typing arrow sequences, then spend it on troops, towers, upgrades and powers.">
+<meta property="og:image" content="share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0a0d14">
+<meta name="site-kind" content="gaming">
+<meta name="page-type" content="software">
+<link rel="stylesheet" href="assets/system.css">
+<link rel="stylesheet" href="assets/motion/motion.css">
+<link rel="stylesheet" href="assets/layout/layout.css">
+<style>
+/* The game's own font (OFL, shipped in fonts/) for headings; body text uses the system font so nothing is fetched. */
+@font-face { font-family: "Pixelify Sans"; src: url("fonts/PixelifySans.ttf") format("truetype"); font-weight: 400 700; font-display: swap; }
+:root {
+  --p-bg: #0a0d14; --p-surface: #131824; --p-ink: #e9edf3; --p-muted: #8891a1;
+  --p-accent: #5ab9fc; --p-accent-ink: #0a0d14; --p-action: #5ab9fc; --p-action-ink: #0a0d14;
+  --p-inv-bg: #e9edf3; --p-inv-surface: #d7dbe1; --p-inv-ink: #0a0d14; --p-inv-muted: #54575f;
+  --p-inv-accent: #0a0d14; --p-inv-accent-ink: #e9edf3; --p-inv-action: #0a0d14; --p-inv-action-ink: #e9edf3;
+  --font-display: "Pixelify Sans", system-ui, sans-serif;
+  --font-text: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 500; --display-tracking: 0; --display-tracking-xl: 0; --ly-scale: 0.96;
+}
+/* Pixel art is drawn at 1280x720 and scaled, so it must never be smoothed. */
+.px, .frame__img.px { image-rendering: pixelated; }
+.r169 { --ratio: 56.25%; } .r-w { --ratio: 39.0625%; }
+.shots { display: grid; gap: var(--s-5); }
+.shots .frame { margin: 0; }
+.steps { list-style: none; margin: 0; padding: 0; counter-reset: st; display: grid; gap: var(--s-6); }
+.steps li { counter-increment: st; display: grid; gap: var(--s-2); padding-top: var(--s-4); border-top: 1px solid var(--line); }
+.steps h3 { font-family: var(--font-display); font-weight: var(--display-weight); font-size: var(--t-h3); }
+.steps h3::before { content: counter(st) ". "; color: var(--action); }
+.steps p { max-width: 52ch; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-6); margin: var(--s-7) 0 0; padding: 0; list-style: none; }
+.stats li { border-top: 1px solid var(--line); padding-top: var(--s-4); display: grid; gap: var(--s-2); align-content: start; }
+.stats .t-stat { font-family: var(--font-display); }
+.modes { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-6); }
+.modes li { border-top: 1px solid var(--line); padding-top: var(--s-4); display: grid; gap: var(--s-2); }
+.modes h3 { font-family: var(--font-display); font-weight: var(--display-weight); font-size: var(--t-h3); }
+.keys { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; }
+.keys > div { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: var(--s-4); padding: var(--s-3) 0; border-top: 1px solid var(--line); }
+.keys dt { font-family: var(--font-mono); font-size: var(--t-small); color: var(--ink); }
+.keys dd { margin: 0; }
+.dl-grid { display: grid; gap: var(--s-4); grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: var(--s-4); }
+.dl { display: grid; gap: var(--s-3); align-content: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s-4) var(--s-5); }
+.dl h3 { font-family: var(--font-display); font-weight: var(--display-weight); font-size: var(--t-h3); }
+.dl .tag { font-size: var(--t-label); font-weight: 500; color: var(--ink); border: 1px solid var(--line-strong); border-radius: var(--r-sm); padding: 2px var(--s-2); justify-self: start; }
+.dl .btn { justify-self: stretch; }
+.notice { border-top: 1px solid var(--line-strong); padding-top: var(--s-3); margin-top: var(--s-3); display: grid; gap: var(--s-2); max-width: 78ch; }
+.after { display: grid; gap: var(--s-5); }
+.after .stack { display: grid; gap: var(--s-3); align-content: start; }
+.after ol { margin: 0; padding-left: 1.2em; display: grid; gap: var(--s-2); }
+.legal-note { font-size: var(--t-small); max-width: 78ch; }
+@media (max-width: 639px) { .dl-grid { grid-template-columns: minmax(0, 1fr); } .dl .btn { height: auto; min-height: 44px; padding-block: var(--s-2); text-align: center; } }
+@media (max-width: 359px) { .nav .nav__bar { gap: 0; } .nav .nav__logo { font-size: 16px; gap: var(--s-1); } .nav .nav__logo .mark { display: none; } .nav:not(.is-open) .nav__actions { display: none; } .nav:not(.is-open) .nav__toggle { grid-column: 3; justify-self: end; } }
+@media (max-width: 639px) { .keys > div { grid-template-columns: 1fr; gap: var(--s-1); } }
+
+/* ---- review fixes: content-height sections, readable muted text, small-screen safety ---- */
+:root { --p-muted: #a9b1c0; --p-inv-muted: #474a52; }
+main > section.section, footer.closing { height: auto !important; min-height: 0 !important; display: block !important; padding: 88px 0 !important; }
+main > section.section > .wrap, footer.closing > .wrap { height: auto !important; display: block !important; }
+main > section.section .group { display: block; }
+.group > .dl-grid, .group > .notice { margin-top: var(--s-5); }
+.after { margin-top: var(--s-7); }
+footer.closing .closing__cta { margin-bottom: var(--s-8); }
+/* Hero: words above the whole battle render, never over it. */
+main > .hero.hero--photo { background: var(--bg) !important; height: auto !important; min-height: 0 !important; display: flex !important; flex-direction: column; padding: calc(var(--nav) + var(--s-7)) 0 var(--s-8) !important; }
+.hero--photo > .wrap { order: 1; height: auto !important; display: block !important; }
+.hero--photo > .wrap > .hero-text { height: auto !important; }
+.hero--photo .hero__text { width: 100% !important; max-width: 62ch; }
+.hero--photo > .hero__bg { order: 2; position: static !important; display: block; width: calc(100% - 2 * var(--gutter)) !important; max-width: 1200px; height: auto !important; aspect-ratio: 16 / 9; margin: var(--s-7) auto 0; border-radius: var(--r-lg); }
+.hero--photo h1 { max-width: 20ch; }
+/* Hero diorama: pre-rendered 256x160 pixel art shown at an exact 2x, beside the words on desktop. */
+.hero--photo > .wrap > .hero-text { display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: space-between !important; gap: var(--s-7); }
+.siege { flex: none; line-height: 0; }
+.siege img { display: block; width: 512px; height: 320px; image-rendering: pixelated; }
+@media (max-width: 1099px) { .siege img { width: 384px; height: 240px; } }
+@media (max-width: 768px) { .hero--photo > .wrap > .hero-text { flex-direction: column !important; align-items: flex-start !important; gap: var(--s-5); } .siege img { width: 256px; height: 160px; } }
+/* No dark canvas below the footer: the root takes the footer colour, the body keeps the dark page ground. */
+html { background: var(--ground-bg); }
+body { background: var(--p-bg); }
+/* Notice box above the download cards. */
+.notice { border: 2px solid var(--line-strong); border-radius: var(--r-lg); padding: var(--s-4) var(--s-5); background: var(--surface); max-width: none; font-size: var(--t-body, 1rem); }
+.notice p { font-size: 1rem; margin: 0; }
+.mac-steps { list-style: decimal; padding-left: 1.6em; }
+.mac-steps li { padding-left: .3em; }
+.mac-steps li::marker { font-weight: 700; color: var(--action); }
+.legal-note { font-size: 1rem; }
+footer.closing :is(h2, h3, p, span, summary, li, a:not(.btn), .nav__logo) { color: var(--ground-ink); }
+.nav__link, .nav__toggle { min-height: 44px; min-width: 44px; }
+.nav .btn, .btn { min-height: 44px; }
+.footer a, .footer summary { min-height: 44px; display: inline-flex; align-items: center; }
+html, body { overflow-x: clip; }
+img, svg { max-width: 100%; }
+.keys dt { overflow-wrap: anywhere; }
+@media (max-width: 639px) {
+  main > section.section, footer.closing { padding: 52px 0 !important; }
+  main > .hero.hero--photo { padding: calc(var(--nav) + var(--s-6)) 0 var(--s-7) !important; }
+}
+</style>
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+<link rel="modulepreload" href="assets/moments/moments.js">
+<link rel="modulepreload" href="assets/moments/lib.js">
+<link rel="modulepreload" href="assets/moments/counter-rolls/moment.js">
+</head>
+<body>
+<!-- type: software (gaming). deal: hero photo (the game's own render, 1280x720), nav centre, close type, footer statement, rhythm space, buttons solid, mark arc, palette blue-black-cornflower (near-black ground suits a night siege; type: the game's own Pixelify Sans instead of the dealt Google Font, since nothing may load from outside).
+     moments: counter-rolls in #meteor. -->
+<header class="nav nav--centre">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="#top"><span class="mark" data-mark="arc" aria-hidden="true"></span>Rival Keeps</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item"><a class="nav__link" href="#how">How it plays</a></div>
+      <div class="nav__item"><a class="nav__link" href="#modes">Modes</a></div>
+      <div class="nav__item"><a class="nav__link" href="#controls">Controls</a></div>
+    </nav>
+    <div class="nav__actions"><a class="btn btn--primary" href="#download">Download</a></div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero hero--photo" data-enter data-calm="left" aria-labelledby="hero-h">
+    <img class="hero__bg px" src="img/battle.png" alt="A battle in Rival Keeps: a blue castle on the left, a red castle on the right, troops and towers between them, the arrow minigame and the shop below" style="--ly-pos: 60% 50%; --ly-pos-phone: 62% 50%" width="1280" height="720" fetchpriority="high">
+    <div class="wrap"><div class="hero-text">
+      <div class="hero__text">
+        <h1 id="hero-h">Rival Keeps, a castle siege game</h1>
+        <p class="hero__lead">Two lords, two castles, one battlefield. Type arrow-key sequences to earn gold, spend it on troops and towers, and destroy the other castle first. Each castle has 3,000 hit points.</p>
+        <p class="hero__lead">New players can start with the built-in Tutorial from the home screen.</p>
+        <div class="btn-row">
+          <a class="btn btn--primary" href="#download">Download<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+          <a class="btn btn--secondary" href="#how">See how it plays</a>
+        </div>
+      </div>
+      <picture class="siege"><source srcset="img/siege.png" media="(prefers-reduced-motion: reduce)"><img class="px" src="img/siege.gif" alt="" width="512" height="320"></picture>
+    </div></div>
+  </section>
+
+  <section class="section" id="how" aria-labelledby="how-h">
+    <div class="wrap">
+      <div class="section-head"><h2 id="how-h">Type for gold. <span class="muted">Spend it on a siege.</span></h2></div>
+      <div class="grid grid--top">
+        <ol class="steps span-5">
+          <li><h3>Type arrows for gold</h3><p>A row of arrows appears. Press the arrow keys in that order, fast and without a mistake. A finished row pays gold. A streak makes rows longer, from 3 up to 8 arrows, and pays up to 3 times as much. One wrong key breaks the streak.</p></li>
+          <li><h3>Spend gold in the shop</h3><p>Buy troops, build towers, buy upgrades or call a power. Troops leave your gate one at a time and march on the enemy castle.</p></li>
+          <li><h3>Break the other castle</h3><p>The first lord to destroy the other castle wins. From 6:00 on, all gold is doubled, so every match ends.</p></li>
+        </ol>
+        <div class="shots span-7">
+          <figure class="frame frame--photo r-w"><img class="frame__img px" src="img/arrows.png" alt="The arrow minigame: seven arrow keys to type, a streak counter and a timer bar" width="640" height="250" loading="lazy"></figure>
+          <figure class="frame frame--photo r-w"><img class="frame__img px" src="img/shop.png" alt="The shop with tabs for troops, towers, upgrades and powers, and eight troop cards with prices" width="640" height="250" loading="lazy"></figure>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="meteor" aria-labelledby="meteor-h">
+    <div class="wrap">
+      <div class="section-head"><h2 id="meteor-h">One meteor can end a match. <span class="muted">It costs 10,000 gold.</span></h2></div>
+      <div class="grid grid--top">
+        <div class="span-5">
+          <p class="t-lead">Press M, confirm, and a meteor falls on the enemy castle and destroys it. You can use it once per match, and a warning banner counts down while it falls.</p>
+          <ul class="stats" data-moment="counter-rolls">
+            <li><p class="t-stat">3,000</p><p class="t-small muted">hit points in each castle</p></li>
+            <li><p class="t-stat">8</p><p class="t-small muted">troop types, from the Peasant Militia to the Sapper</p></li>
+            <li><p class="t-stat">7</p><p class="t-small muted">upgrades, from Farms to Castle Walls</p></li>
+            <li><p class="t-stat">10,000</p><p class="t-small muted">gold for the Meteor</p></li>
+          </ul>
+        </div>
+        <figure class="frame frame--photo r169 span-7 start-6"><img class="frame__img px" src="img/meteor.png" alt="A meteor with a fiery tail falling toward the red castle while the match continues and a Meteor banner counts down" width="1280" height="720" loading="lazy"></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="modes" aria-labelledby="modes-h">
+    <div class="wrap">
+      <div class="section-head"><h2 id="modes-h">Four ways to play. <span class="muted">Register once, then pick one.</span></h2></div>
+      <div class="grid grid--top">
+        <ul class="modes span-5">
+          <li><h3>Tutorial</h3><p>New players can start with the built-in Tutorial from the home screen. It teaches the arrows, troops and towers in ten short steps. The Advanced tutorial covers everything else.</p></li>
+          <li><h3>Random match</h3><p>Wait in the queue and the game pairs you with another player of a similar rating. The longer you wait, the wider the range.</p></li>
+          <li><h3>Challenge a friend</h3><p>Add friends and challenge them, or challenge any online player by user name.</p></li>
+          <li><h3>Play vs AI</h3><p>Play the computer lord, Lord Varek, at Easy, Medium, Hard or Very hard. Each level up is about 10% stronger. Easy is for learning the game.</p></li>
+        </ul>
+        <figure class="frame frame--photo r169 span-7"><img class="frame__img px" src="img/lobby.png" alt="The lobby: a friends list, Tutorial and Advanced tutorial buttons, a Random match button, a Play vs AI button with a level menu set to Easy, and a challenge by name box" width="1280" height="720" loading="lazy"></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="--hm: 2" id="controls" aria-labelledby="controls-h">
+    <div class="wrap">
+      <div class="section-head"><h2 id="controls-h">Controls and powers. <span class="muted">Keys for speed, mouse for building.</span></h2></div>
+      <div class="grid grid--top">
+        <dl class="keys span-6">
+          <div><dt>Arrow keys</dt><dd>Type the sequence shown to earn gold</dd></div>
+          <div><dt>1 to 8</dt><dd>Buy a troop</dd></div>
+          <div><dt>Z, X, C, V, B</dt><dd>Call a power, in the order listed here</dd></div>
+          <div><dt>M</dt><dd>Meteor (it asks first)</dd></div>
+          <div><dt>Mouse</dt><dd>Shop tabs and buttons. Click a tower, then a glowing slot, to build. Click your own building to sell it</dd></div>
+          <div><dt>Glowing item</dt><dd>Click it on your half of the field to claim a chest, relic or crate</dd></div>
+          <div><dt>Esc</dt><dd>Menu with sound and music volume, and surrender</dd></div>
+          <div><dt>Enter</dt><dd>Yes in a confirmation box</dd></div>
+        </dl>
+        <dl class="keys span-6">
+          <div><dt>Z, Rally Horn</dt><dd>200 gold. For 10 seconds, your troops get 30% more speed and damage</dd></div>
+          <div><dt>X, Arrow Volley</dt><dd>250 gold. 70 damage to every enemy troop on your half</dd></div>
+          <div><dt>C, Repair Crews</dt><dd>300 gold. Heals your towers and walls by 40% of their health</dd></div>
+          <div><dt>V, Tar Pit</dt><dd>200 gold. For 8 seconds, enemy troops on your half move 50% slower</dd></div>
+          <div><dt>B, Streak Shield</dt><dd>300 gold. For 30 seconds, a wrong key does not break your streak</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="section g2" id="download" aria-labelledby="download-h">
+    <div class="wrap">
+      <div class="group"><div class="section-head"><h2 id="download-h">Download Rival Keeps.</h2>
+        <p>Nothing to install: Java is included.</p></div>
+      <div class="notice" role="note"><p><b>Rival Keeps is a personal project made to fulfill course requirements. It is not meant for distribution.</b></p><p><b>Use a throwaway password.</b> Passwords are sent unencrypted.</p></div>
+      <div class="dl-grid">
+        <article class="dl">
+          <h3>Windows</h3>
+          <p class="t-small muted">About 85 MB, a zip file</p>
+          <a class="btn btn--primary" href="downloads/RivalKeeps-Windows.zip">Download for Windows</a>
+          <p>Right-click the zip and choose Extract All. Open the folder and double-click <b>RivalKeeps.exe</b>.</p>
+          <p>If SmartScreen warns you, click <b>More info</b>, then <b>Run anyway</b>.</p>
+        </article>
+        <article class="dl">
+          <h3>Mac, Apple Silicon</h3>
+          <p class="t-small muted">About 81 MB, for M-series Macs</p>
+          <span class="tag">Untested: not yet tried on a Mac</span>
+          <a class="btn btn--secondary" href="downloads/RivalKeeps-Mac-AppleSilicon.tar.gz">Download for Apple Silicon</a>
+        </article>
+        <article class="dl">
+          <h3>Mac, Intel</h3>
+          <p class="t-small muted">About 75 MB, for Macs with an Intel chip</p>
+          <span class="tag">Untested: not yet tried on a Mac</span>
+          <a class="btn btn--secondary" href="downloads/RivalKeeps-Mac-Intel.tar.gz">Download for Intel</a>
+        </article>
+      </div>
+      </div>
+      <div class="after">
+        <div class="stack">
+          <h3 class="t-card">Opening a Mac build</h3>
+          <ol class="mac-steps">
+            <li>Double-click the downloaded file to unpack it.</li>
+            <li>Open Terminal.</li>
+            <li>Type <code>sh </code> with a space after it.</li>
+            <li>Drag the <b>play.sh</b> file into the Terminal window.</li>
+            <li>Press Return.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer closing footer--statement" id="contact" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--type">
+      <div class="section-head">
+        <h2 id="close-h">Build a keep. Break theirs.</h2>
+        <p>Two lords, one battlefield, 3,000 hit points each.</p>
+      </div>
+      <a class="btn btn--primary btn--xl" href="#download">Download Rival Keeps<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-6 stack-4">
+          <a class="nav__logo" href="#top"><span class="mark" data-mark="arc" aria-hidden="true"></span>Rival Keeps</a>
+          <p class="footer__lede">A real-time, two-player castle siege game written in Java.</p>
+        </div>
+        <div class="span-6 footer__col"><h3>Game</h3><ul><li><a href="#how">How it plays</a></li><li><a href="#modes">Modes</a></li><li><a href="#controls">Controls</a></li></ul></div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; 2026 Rival Keeps</span>
+        <p class="legal-note">Rival Keeps is a personal project made to fulfill course requirements. It is not meant for distribution.</p>
+        <details class="credits">
+          <summary>Art by Pixel Frog, sound and music by others, type by Pixelify Sans</summary>
+          <ul>
+            <li>Art: Tiny Swords by Pixel Frog (pixelfrog-assets.itch.io/tiny-swords).</li>
+            <li>Font: Pixelify Sans by Stefie Justprince, SIL Open Font License 1.1 (fonts/PixelifySans-OFL.txt).</li>
+            <li>Music: RandomMind and cynicmusic, CC0, from OpenGameArt.</li>
+            <li>Sound effects: Kenney and artisticdude, CC0. Other sounds are original, made from sine waves and filtered noise.</li>
+          </ul>
+        </details>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script type="module" src="assets/system.js"></script>
+<script type="module" src="assets/motion/motion.js"></script>
+<script type="module" src="assets/layout/layout.js"></script>
+</body>
+</html>
