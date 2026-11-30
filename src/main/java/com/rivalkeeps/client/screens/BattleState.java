@@ -88,6 +88,11 @@ public final class BattleState {
             case EVENT -> event(f, mySide, nowMs);
             case MATCH_END -> endMatch(f, mySide, nowMs);
             case PAUSED -> {
+                // The tutorial pauses between lessons. Only the arrow box needs to know, so no banner.
+                if (f.get(0).equals("LESSON")) {
+                    minigame.pause();
+                    return;
+                }
                 // Fields: reason, ms left before the absent player forfeits. Sent again every second.
                 if (pausedUntilMs == 0) {
                     Sound.play("pause");

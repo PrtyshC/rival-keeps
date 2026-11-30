@@ -44,6 +44,16 @@ public final class LobbyPanel extends MenuBackdrop {
 
     /** send takes every request the lobby makes. In the game it is the server connection. */
     public LobbyPanel(Consumer<Message> send) {
+        this(send, () -> { });
+    }
+
+    /** onTutorial is what the Tutorial button does. */
+    public LobbyPanel(Consumer<Message> send, Runnable onTutorial) {
+        this(send, onTutorial, () -> { });
+    }
+
+    /** onTutorial starts the basic tutorial (the big button); onAdvanced starts the full one. */
+    public LobbyPanel(Consumer<Message> send, Runnable onTutorial, Runnable onAdvanced) {
         super(new BorderLayout(12, 10), "RIVAL KEEPS");
         this.send = send;
         // The top inset leaves room for the title ribbon that the backdrop paints.
@@ -51,7 +61,7 @@ public final class LobbyPanel extends MenuBackdrop {
         who.setForeground(Theme.TEXT);
         status.setForeground(Theme.GOLD);
         status.setFont(Theme.font(17));
-        play = new PlayPane(send, this::showStatus);
+        play = new PlayPane(send, this::showStatus, onTutorial, onAdvanced);
         friends = new FriendsPane(message -> {
             if (message.type() == MessageType.CHALLENGE) {
                 play.challenging(message.fields().get(0));

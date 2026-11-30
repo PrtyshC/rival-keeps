@@ -12,16 +12,15 @@ import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import static com.rivalkeeps.server.ActionMessages.field;
+import static com.rivalkeeps.server.ActionMessages.longField;
+
 import com.rivalkeeps.server.db.Storage;
 import com.rivalkeeps.shared.AiLevel;
 import com.rivalkeeps.shared.GameConfig;
 import com.rivalkeeps.shared.Message;
 import com.rivalkeeps.shared.MessageType;
-import com.rivalkeeps.shared.PowerType;
 import com.rivalkeeps.shared.Protocol;
-import com.rivalkeeps.shared.TowerType;
-import com.rivalkeeps.shared.TroopType;
-import com.rivalkeeps.shared.UpgradeType;
 
 /**
  * Accepts clients and routes their messages (plan 6.2). A client says HELLO, registers or logs in, and then
@@ -172,35 +171,12 @@ public final class Server implements ClientConnection.Listener {
             case QUEUE_LEAVE -> withSession(from, queue::leave);
             case PLAY_AI -> withSession(from, s -> playAi(s, AiLevel.valueOf(field(message, 0))));
             case READY -> withSession(from, this::ready);
-            case BUY_TROOP -> forward(from, new PlayerAction.BuyTroop(TroopType.valueOf(field(message, 0))));
-            case BUILD_TOWER -> forward(from, new PlayerAction.BuildTower(intField(message, 0),
-                    TowerType.valueOf(field(message, 1))));
-            case SELL_TOWER -> forward(from, new PlayerAction.SellTower(intField(message, 0)));
-            case BUY_UPGRADE -> forward(from, new PlayerAction.BuyUpgrade(UpgradeType.valueOf(field(message, 0))));
-            case USE_POWER -> forward(from, new PlayerAction.UsePower(PowerType.valueOf(field(message, 0))));
             // The time is taken here, on the reader thread, so the wait for the next tick is not counted.
-            case SEQ_SUBMIT -> forward(from, new PlayerAction.SubmitSequence(longField(message, 0),
-                    field(message, 1), System.nanoTime()));
-            case CLAIM_ITEM -> forward(from, new PlayerAction.ClaimItem(longField(message, 0)));
-            case SURRENDER -> forward(from, new PlayerAction.Surrender());
+            case BUY_TROOP, BUILD_TOWER, SELL_TOWER, BUY_UPGRADE, USE_POWER, SEQ_SUBMIT, CLAIM_ITEM, SURRENDER ->
+                    forward(from, ActionMessages.parse(message, System.nanoTime()));
             default -> from.send(Message.of(MessageType.ERROR, "NOT_SUPPORTED",
                     "this message is not supported yet"));
         }
-    }
-
-    private static String field(Message message, int index) {
-        if (index >= message.fields().size()) {
-            throw new IllegalArgumentException("missing field " + index + " in " + message.type());
-        }
-        return message.fields().get(index);
-    }
-
-    private static int intField(Message message, int index) {
-        return Integer.parseInt(field(message, index));
-    }
-
-    private static long longField(Message message, int index) {
-        return Long.parseLong(field(message, index));
     }
 
     @Override

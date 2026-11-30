@@ -1,6 +1,7 @@
 package com.rivalkeeps.server.ai;
 
 import java.util.Random;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
@@ -86,7 +87,11 @@ public final class AiLord implements MessageSink {
             long id = Long.parseLong(message.fields().get(0));
             String keys = message.fields().get(1);
             long delayMs = Math.round(keys.length() * config.setting(level.setting("key_delay_ms")));
-            timers.schedule(() -> answer(id, keys), delayMs, TimeUnit.MILLISECONDS);
+            try {
+                timers.schedule(() -> answer(id, keys), delayMs, TimeUnit.MILLISECONDS);
+            } catch (RejectedExecutionException e) {
+                // The shared scheduler was shut down (the tutorial closed); the AI simply stops typing.
+            }
         }
     }
 

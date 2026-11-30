@@ -61,6 +61,10 @@ To play alone: pick a level under **Play vs AI** and click the button. The compu
 | Esc | Menu: sound and music volume, surrender |
 | Enter | "Yes" in a confirmation box |
 
+## Tutorial
+
+The lobby's Play tab starts with **Tutorial: learn to play**, a short basic lesson (about ten steps: the goal, arrows and gold, troops and towers), and next to it **Advanced tutorial**, the full lesson that also covers upgrades, powers, the Meteor, drops, selling and overtime. Both are guided lessons that run entirely inside the client, one step at a time, and then hand over to a real, gentle match against the computer. It is unrated, never touches the server or the database, and can be skipped at any time. Its numbers are the `tutorial_*` rows in `seed.sql`.
+
 ## How a match works
 
 - Each completed sequence pays gold. A streak makes sequences longer and pays up to 3 times as much.

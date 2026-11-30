@@ -12,9 +12,12 @@ import com.rivalkeeps.client.net.ServerConnection;
 import com.rivalkeeps.client.screens.GamePanel;
 import com.rivalkeeps.client.screens.LobbyPanel;
 import com.rivalkeeps.client.screens.LoginPanel;
+import com.rivalkeeps.client.tutorial.TutorialMode;
+import com.rivalkeeps.client.tutorial.TutorialPanel;
 import com.rivalkeeps.shared.Message;
 import com.rivalkeeps.shared.MessageCodec;
 import com.rivalkeeps.shared.MessageType;
+import com.rivalkeeps.shared.AiLevel;
 
 /**
  * The one reader of the server's messages. It shows login, then the lobby, then a battle screen for each
@@ -26,6 +29,7 @@ public final class ScreenRouter extends JPanel {
     private static final String LOGIN = "login";
     private static final String LOBBY = "lobby";
     private static final String GAME = "game";
+    private static final String TUTORIAL = "tutorial";
     private static final int POLL_MS = 16;
     /** How long the end card stays before the lobby comes back. Long enough to read it. */
     private static final int RETURN_TO_LOBBY_MS = 6000;
@@ -36,6 +40,8 @@ public final class ScreenRouter extends JPanel {
     private final LobbyPanel lobby;
     private final Timer poller;
     private GamePanel game;
+    // Separate from game, so server messages keep going to the lobby while someone learns.
+    private TutorialPanel tutorial;
     private Timer returnTimer;
     private boolean loggedIn;
 
@@ -54,7 +60,8 @@ public final class ScreenRouter extends JPanel {
                 sendCredentials(MessageType.REGISTER, name, password);
             }
         });
-        lobby = new LobbyPanel(server::send);
+        lobby = new LobbyPanel(server::send, () -> startTutorial(TutorialMode.BASIC),
+                () -> startTutorial(TutorialMode.ADVANCED));
         add(login, LOGIN);
         add(lobby, LOBBY);
         cards.show(this, LOGIN);
@@ -80,6 +87,7 @@ public final class ScreenRouter extends JPanel {
                 server.token(message.fields().get(0));
                 cancelReturnToLobby();
                 removeGame();
+                removeTutorial();
                 loggedIn = true;
                 Sound.music("lobby");
                 lobby.showLoggedIn(message.fields().get(1), Integer.parseInt(message.fields().get(2)));
@@ -139,6 +147,7 @@ public final class ScreenRouter extends JPanel {
         loggedIn = false;
         cancelReturnToLobby();
         removeGame();
+        removeTutorial();
         cards.show(this, LOGIN);
     }
 
@@ -161,6 +170,7 @@ public final class ScreenRouter extends JPanel {
     private void startMatch(Message message) {
         cancelReturnToLobby();
         removeGame();
+        removeTutorial();
         // Drop the last snapshot of the match before this one, so the new battle never draws it.
         server.forgetSnapshot();
         game = new GamePanel(server);
@@ -191,6 +201,37 @@ public final class ScreenRouter extends JPanel {
         lobby.refresh();
         Sound.music("lobby");
         cards.show(this, LOBBY);
+    }
+
+    private void startTutorial(TutorialMode mode) {
+        if (tutorial == null) {
+            tutorial = new TutorialPanel(mode, this::endTutorial, () -> {
+                removeTutorial();
+                startTutorial(TutorialMode.ADVANCED);
+            });
+            add(tutorial, TUTORIAL);
+            cards.show(this, TUTORIAL);
+            tutorial.start();
+        }
+    }
+
+    /** Leaving the tutorial always lands in the lobby; playAi also asks for an Easy match from there. */
+    private void endTutorial(boolean playAi) {
+        removeTutorial();
+        lobby.refresh();
+        Sound.music("lobby");
+        cards.show(this, LOBBY);
+        if (playAi) {
+            server.send(Message.of(MessageType.PLAY_AI, AiLevel.EASY.name()));
+        }
+    }
+
+    private void removeTutorial() {
+        if (tutorial != null) {
+            tutorial.stop();
+            remove(tutorial);
+            tutorial = null;
+        }
     }
 
     private void removeGame() {

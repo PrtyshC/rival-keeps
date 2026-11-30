@@ -248,12 +248,12 @@ public final class ShopBar {
         return cost >= 0 && cost <= gold();
     }
 
-    static Rectangle tabBounds(int index) {
+    public static Rectangle tabBounds(int index) {
         Rectangle box = ScreenLayout.SHOP;
         return new Rectangle(box.x + 22 + index * 150, box.y + 50, 142, 34);
     }
 
-    static Rectangle itemBounds(int index) {
+    public static Rectangle itemBounds(int index) {
         Rectangle box = ScreenLayout.SHOP;
         return new Rectangle(box.x + 20 + index * 75, box.y + 92, 71, 112);
     }

@@ -1,15 +1,19 @@
 package com.rivalkeeps.client.screens;
 
+import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.GridLayout;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
 import java.util.function.Consumer;
 
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 
+import com.rivalkeeps.client.render.Theme;
 import com.rivalkeeps.client.ui.Ui;
 import com.rivalkeeps.shared.AiLevel;
 import com.rivalkeeps.shared.Message;
@@ -37,10 +41,23 @@ final class PlayPane extends JPanel {
     private String outgoingTo = "";
 
     PlayPane(Consumer<Message> send, Consumer<String> status) {
+        this(send, status, () -> { });
+    }
+
+    PlayPane(Consumer<Message> send, Consumer<String> status, Runnable onTutorial) {
+        this(send, status, onTutorial, () -> { });
+    }
+
+    /**
+     * onTutorial opens the short basic tutorial (the big button, first on the pane, for new players);
+     * onAdvanced opens the full one.
+     */
+    PlayPane(Consumer<Message> send, Consumer<String> status, Runnable onTutorial, Runnable onAdvanced) {
         this.send = send;
         this.status = status;
         setOpaque(false);
-        setLayout(new GridLayout(0, 1, 0, 8));
+        // Each row keeps its own height (a grid of equal rows shrank the big tutorial button); hidden rows take none.
+        setLayout(new GridBagLayout());
 
         JPanel queueRow = Ui.panel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         queueRow.add(queue);
@@ -56,13 +73,38 @@ final class PlayPane extends JPanel {
         banner.add(Ui.button("Decline", () -> answer(MessageType.CHALLENGE_DECLINE)));
         banner.setVisible(false);
 
-        add(Ui.title("Play"));
-        add(queueRow);
-        add(Ui.label("Or play the computer, at the level you choose:"));
-        add(aiRow);
-        add(Ui.label("Or challenge any online player:"));
-        add(byName);
-        add(banner);
+        JButton tutorial = Ui.button("Tutorial: learn to play", onTutorial);
+        tutorial.setFont(Theme.font(20));
+        tutorial.setPreferredSize(new Dimension(260, 52));
+        JPanel tutorialRow = Ui.panel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        tutorialRow.add(tutorial);
+        tutorialRow.add(Ui.button("Advanced tutorial", onAdvanced));
+
+        row(Ui.title("Play"));
+        row(tutorialRow);
+        row(queueRow);
+        row(Ui.label("Or play the computer, at the level you choose:"));
+        row(aiRow);
+        row(Ui.label("Or challenge any online player:"));
+        row(byName);
+        row(banner);
+        // A last row that soaks up spare height, so the rows above stay at the top at their own size.
+        GridBagConstraints rest = new GridBagConstraints();
+        rest.gridy = rows;
+        rest.weighty = 1;
+        add(new JPanel(), rest);
+    }
+
+    private int rows;
+
+    private void row(JComponent part) {
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridy = rows++;
+        c.weightx = 1;
+        c.fill = GridBagConstraints.HORIZONTAL;
+        c.anchor = GridBagConstraints.NORTHWEST;
+        c.insets = new java.awt.Insets(0, 0, 8, 0);
+        add(part, c);
     }
 
     private static String[] levelLabels() {

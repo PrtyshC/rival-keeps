@@ -84,4 +84,56 @@ class PlayPaneTest {
         onEdt(() -> pane.get().onMessage(Message.of(MessageType.QUEUE_STATUS, "CANCELLED", "0")));
         onEdt(() -> assertTrue(button(pane.get(), "Play vs AI").isEnabled()));
     }
+
+    @Test
+    void theTutorialButtonIsFirstAndOpensTheTutorial() throws Exception {
+        AtomicReference<PlayPane> pane = new AtomicReference<>();
+        List<String> opened = new ArrayList<>();
+        onEdt(() -> pane.set(new PlayPane(message -> { }, text -> { }, () -> opened.add("tutorial"))));
+        onEdt(() -> button(pane.get(), "Tutorial: learn to play").doClick());
+        assertEquals(List.of("tutorial"), opened);
+    }
+
+    @Test
+    void bothTutorialButtonsAreFullyShownAndStartTheirOwnMode() throws Exception {
+        AtomicReference<PlayPane> pane = new AtomicReference<>();
+        List<String> opened = new ArrayList<>();
+        onEdt(() -> {
+            pane.set(new PlayPane(message -> { }, text -> { }, () -> opened.add("basic"),
+                    () -> opened.add("advanced")));
+            pane.get().setSize(700, 520);
+            layoutAll(pane.get());
+        });
+        onEdt(() -> {
+            button(pane.get(), "Tutorial: learn to play").doClick();
+            button(pane.get(), "Advanced tutorial").doClick();
+        });
+        assertEquals(List.of("basic", "advanced"), opened);
+        for (boolean banner : new boolean[] {false, true}) {
+            onEdt(() -> {
+                if (banner) {
+                    pane.get().onMessage(Message.of(MessageType.CHALLENGE_IN, "5", "Rival"));
+                }
+                layoutAll(pane.get());
+                for (String label : List.of("Tutorial: learn to play", "Advanced tutorial", "Random match",
+                        "Play vs AI", "Challenge by name")) {
+                    JButton b = button(pane.get(), label);
+                    java.awt.Rectangle r = javax.swing.SwingUtilities.convertRectangle(b.getParent(),
+                            b.getBounds(), pane.get());
+                    assertTrue(pane.get().getBounds().contains(r) || r.y + r.height <= pane.get().getHeight(),
+                            label + " is cut off");
+                    assertTrue(b.getHeight() >= b.getPreferredSize().height, label + " is squashed");
+                }
+            });
+        }
+    }
+
+    private static void layoutAll(java.awt.Component c) {
+        if (c instanceof java.awt.Container box) {
+            box.doLayout();
+            for (java.awt.Component child : box.getComponents()) {
+                layoutAll(child);
+            }
+        }
+    }
 }

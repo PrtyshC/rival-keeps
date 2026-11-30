@@ -17,6 +17,7 @@ import javax.swing.Timer;
 
 import com.rivalkeeps.client.ClientMain;
 import com.rivalkeeps.client.audio.Sound;
+import com.rivalkeeps.client.net.GameLink;
 import com.rivalkeeps.client.net.ServerConnection;
 import com.rivalkeeps.client.render.Background;
 import com.rivalkeeps.client.render.BuildingPainter;
@@ -48,7 +49,7 @@ public final class GamePanel extends JPanel {
     private static final String[][] ARROW_KEYS = {{"UP", "U"}, {"DOWN", "D"}, {"LEFT", "L"}, {"RIGHT", "R"}};
     private static final String POWER_KEYS = "ZXCVB";
 
-    private final ServerConnection server;
+    private final GameLink server;
     private final SnapshotInterpolator interpolator =
             new SnapshotInterpolator((long) com.rivalkeeps.client.Catalog.CONFIG.setting("tick_ms"));
     private final Sprites sprites = Theme.art();
@@ -67,7 +68,7 @@ public final class GamePanel extends JPanel {
     private Frame frame;
     private Side mySide;
 
-    public GamePanel(ServerConnection server) {
+    public GamePanel(GameLink server) {
         this.server = server;
         this.background = Background.build(ClientMain.WIDTH, ClientMain.HEIGHT, sprites);
         setPreferredSize(new Dimension(ClientMain.WIDTH, ClientMain.HEIGHT));
@@ -94,6 +95,11 @@ public final class GamePanel extends JPanel {
     public void start() {
         frameTimer.start();
         requestFocusInWindow();
+    }
+
+    /** The shop tab now open, 0 to 3 (troops, towers, upgrades, powers). The tutorial lights it. */
+    public int shopTab() {
+        return shop.tab().ordinal();
     }
 
     /** Stops the frame timer. ScreenRouter calls this when the match screen is put away. */

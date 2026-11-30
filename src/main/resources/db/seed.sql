@@ -121,3 +121,25 @@ INSERT OR REPLACE INTO game_settings VALUES ('ai_very_hard_power_percent', '5.8'
 
 -- The AI lord plays under this account. Its name has spaces and parentheses, so no player can register it.
 INSERT OR IGNORE INTO users (username, password_hash, salt, is_bot) VALUES ('Lord Varek (AI)', '-', '-', 1);
+
+
+-- Tutorial match (client only, unrated). The lessons run on a copy of the game numbers with these changes:
+-- gold to start with, a very large enemy castle so the first troops of a learner cannot end the lesson, no
+-- AFK or overtime during lessons, and slower arrow timers. Free play uses the tutorial_ai_* numbers, which
+-- are gentler than Easy. tutorial_cost_cap stops a learner from spending on something too big for a lesson.
+INSERT OR IGNORE INTO game_settings VALUES ('tutorial_start_gold', '800');
+INSERT OR IGNORE INTO game_settings VALUES ('tutorial_free_start_gold', '200');
+INSERT OR IGNORE INTO game_settings VALUES ('tutorial_lesson_castle_hp', '30000');
+INSERT OR IGNORE INTO game_settings VALUES ('tutorial_lesson_overtime_ms', '3600000');
+INSERT OR IGNORE INTO game_settings VALUES ('tutorial_afk_ms', '3600000');
+INSERT OR IGNORE INTO game_settings VALUES ('tutorial_cost_cap', '300');
+INSERT OR IGNORE INTO game_settings VALUES ('tutorial_sequences_goal', '3');
+INSERT OR IGNORE INTO game_settings VALUES ('tutorial_watch_ms', '12000');
+INSERT OR IGNORE INTO game_settings VALUES ('tutorial_sequence_ms_per_key', '1500');
+INSERT OR IGNORE INTO game_settings VALUES ('tutorial_sequence_min_ms', '8000');
+INSERT OR IGNORE INTO game_settings VALUES ('tutorial_ai_decision_ms', '2000');
+INSERT OR IGNORE INTO game_settings VALUES ('tutorial_ai_key_delay_ms', '450');
+INSERT OR IGNORE INTO game_settings VALUES ('tutorial_ai_mistake_percent', '35');
+INSERT OR IGNORE INTO game_settings VALUES ('tutorial_ai_troop_percent', '12');
+INSERT OR IGNORE INTO game_settings VALUES ('tutorial_ai_tower_percent', '4');
+INSERT OR IGNORE INTO game_settings VALUES ('tutorial_ai_power_percent', '2');

@@ -31,7 +31,7 @@ import com.rivalkeeps.shared.SnapshotCodec;
  * message for the screen, so the Swing thread only polls and never waits on the network. When the socket
  * dies, the reader tries to reconnect with the login token: 3 tries, 2 s apart (spec Phase 10).
  */
-public final class ServerConnection {
+public final class ServerConnection implements GameLink {
 
     private static final Logger LOG = Logger.getLogger(ServerConnection.class.getName());
     private static final long PING_MS = 5000;
@@ -85,6 +85,7 @@ public final class ServerConnection {
     }
 
     /** Queues a message to the server. Safe to call from any thread, and does nothing when not connected. */
+    @Override
     public void send(Message message) {
         Link current = link;
         if (open && current != null) {
@@ -92,6 +93,7 @@ public final class ServerConnection {
         }
     }
 
+    @Override
     public Received latest() {
         return latest.get();
     }
