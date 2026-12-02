@@ -1,9 +1,11 @@
 package com.rivalkeeps.client.screens;
 
+import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
+import java.awt.GridLayout;
 import java.util.function.Consumer;
 
 import javax.swing.JButton;
@@ -11,6 +13,7 @@ import javax.swing.JComponent;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 
 import com.rivalkeeps.client.render.Theme;
@@ -59,14 +62,18 @@ final class PlayPane extends JPanel {
         // Each row keeps its own height (a grid of equal rows shrank the big tutorial button); hidden rows take none.
         setLayout(new GridBagLayout());
 
-        JPanel queueRow = Ui.panel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        queueRow.add(queue);
-        JPanel aiRow = Ui.panel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        aiRow.add(playAi);
-        aiRow.add(difficulty);
+        // Queue and AI share one row so the whole pane fits in the card without clipping.
+        JPanel fightRow = Ui.panel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        // Random match is the main action of the lobby, so it is the one big button; the rest are smaller.
+        queue.setFont(Theme.font(20));
+        queue.setPreferredSize(new Dimension(230, 56));
+        Ui.small(playAi);
+        fightRow.add(queue);
+        fightRow.add(playAi);
+        fightRow.add(difficulty);
         JPanel byName = Ui.panel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         byName.add(challengeName);
-        byName.add(Ui.button("Challenge by name", this::challengeByName));
+        byName.add(Ui.small(Ui.button("Challenge by name", this::challengeByName)));
         challengeName.addActionListener(e -> challengeByName());
         banner.add(bannerText);
         banner.add(Ui.button("Accept", () -> answer(MessageType.CHALLENGE_ACCEPT)));
@@ -74,22 +81,22 @@ final class PlayPane extends JPanel {
         banner.setVisible(false);
 
         JButton tutorial = Ui.button("Tutorial: learn to play", onTutorial);
-        tutorial.setFont(Theme.font(20));
-        tutorial.setPreferredSize(new Dimension(260, 52));
-        JPanel tutorialRow = Ui.panel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        tutorialRow.add(tutorial);
-        tutorialRow.add(Ui.button("Advanced tutorial", onAdvanced));
+        tutorial.setPreferredSize(new Dimension(COLUMN, 42));
+        JButton advanced = Ui.button("Advanced tutorial", onAdvanced);
+        advanced.setPreferredSize(new Dimension(COLUMN, 42));
+        JPanel learn = Ui.panel(new GridLayout(1, 2, 12, 0));
+        learn.add(column(tutorial, "A guided practice match: type arrows for gold, send troops, build."));
+        learn.add(column(advanced, "Towers, upgrades, powers and popups, once you know the basics."));
 
         row(Ui.title("Play"));
-        row(tutorialRow);
-        row(note("Tutorial: a guided practice match that teaches typing arrows for gold, sending troops and building."));
-        row(note("Advanced tutorial: towers, upgrades, powers and popups, for when you know the basics."));
-        row(queueRow);
-        row(Ui.label("Or play the computer, at the level you choose:"));
-        row(aiRow);
-        row(Ui.label("Or challenge any online player:"));
-        row(byName);
+        // The banner sits at the top so an incoming challenge can never fall off the bottom of the card.
         row(banner);
+        row(heading("LEARN"));
+        row(learn);
+        row(heading("FIGHT"));
+        row(fightRow);
+        row(heading("CHALLENGE"));
+        row(byName);
         // A last row that soaks up spare height, so the rows above stay at the top at their own size.
         GridBagConstraints rest = new GridBagConstraints();
         rest.gridy = rows;
@@ -99,12 +106,41 @@ final class PlayPane extends JPanel {
 
     private int rows;
 
-    /** A dim one-line explanation under a button. */
-    private static JLabel note(String text) {
+    private static final int COLUMN = 264;
+
+    /** A small dim section heading. */
+    private static JLabel heading(String text) {
         JLabel label = Ui.label(text);
         label.setFont(Theme.font(13));
         label.setForeground(Ui.TEXT_DIM);
         return label;
+    }
+
+    /**
+     * A dim description that wraps at the given width. A JTextArea wraps at its real width; an HTML label
+     * measured wider than its style said and ran past the card edge. The fixed two-line height also keeps
+     * GridBag from squeezing every row when a note reports a wide preferred size.
+     */
+    static JTextArea note(String text, int width) {
+        JTextArea area = new JTextArea(text);
+        area.setLineWrap(true);
+        area.setWrapStyleWord(true);
+        area.setEditable(false);
+        area.setFocusable(false);
+        area.setOpaque(false);
+        area.setBorder(null);
+        area.setFont(Theme.font(13));
+        area.setForeground(Ui.TEXT_DIM);
+        area.setPreferredSize(new Dimension(width, 36));
+        area.setMinimumSize(new Dimension(width, 36));
+        return area;
+    }
+
+    private static JPanel column(JButton button, String description) {
+        JPanel column = Ui.panel(new BorderLayout(0, 4));
+        column.add(button, BorderLayout.NORTH);
+        column.add(note(description, COLUMN), BorderLayout.CENTER);
+        return column;
     }
 
     private void row(JComponent part) {

@@ -4,15 +4,20 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 import javax.swing.BorderFactory;
+import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 
 import com.rivalkeeps.client.audio.Sound;
 import com.rivalkeeps.client.render.Theme;
+import com.rivalkeeps.client.ui.FadePanel;
+import com.rivalkeeps.client.ui.Glyphs;
 import com.rivalkeeps.client.ui.MenuBackdrop;
 import com.rivalkeeps.client.ui.Ui;
 import com.rivalkeeps.client.ui.VolumeRows;
@@ -40,7 +45,11 @@ public final class LobbyPanel extends MenuBackdrop {
     private final RankPane ranks = new RankPane();
     private final StatsPane stats = new StatsPane();
     private final CardLayout tabs = new CardLayout();
-    private final JPanel tabBody = Ui.panel(tabs);
+    private final FadePanel tabBody = new FadePanel(tabs);
+    private final Map<String, JButton> tabButtons = new HashMap<>();
+    private final javax.swing.Timer tipTimer = new javax.swing.Timer(8000, e -> nextTip());
+    private int tipIndex;
+    private boolean showingTip;
     private String myName = "";
 
     /** send takes every request the lobby makes. In the game it is the server connection. */
@@ -58,7 +67,7 @@ public final class LobbyPanel extends MenuBackdrop {
         super(new BorderLayout(12, 10), "RIVAL KEEPS");
         this.send = send;
         // The top inset leaves room for the title ribbon that the backdrop paints.
-        setBorder(BorderFactory.createEmptyBorder(104, 40, 18, 40));
+        setBorder(BorderFactory.createEmptyBorder(96, 40, 18, 40));
         who.setForeground(Theme.TEXT);
         status.setForeground(Theme.GOLD);
         status.setFont(Theme.font(17));
@@ -70,16 +79,21 @@ public final class LobbyPanel extends MenuBackdrop {
             send.accept(message);
         }, this::showStatus);
 
-        JPanel top = Ui.panel(new FlowLayout(FlowLayout.LEFT, 12, 0));
-        top.add(who);
-        top.add(Ui.button("Log out", () -> send.accept(Message.of(MessageType.LOGOUT))));
-        top.add(Ui.button("Sound", () -> VolumeRows.showDialog(this)));
-        top.add(Ui.button("Glossary", () -> GlossaryDialog.show(this, false)));
+        // Name on the left, the three utility buttons on the right, so they read as a toolbar.
+        JPanel tools = Ui.panel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        tools.add(Ui.iconButton(Glyphs.speaker(), "Sound", () -> VolumeRows.showDialog(this)));
+        tools.add(Ui.iconButton(Glyphs.book(), "Glossary", () -> GlossaryDialog.show(this, false)));
+        tools.add(Ui.button("Log out", () -> send.accept(Message.of(MessageType.LOGOUT))));
+        JPanel top = Ui.panel(new BorderLayout());
+        top.add(who, BorderLayout.WEST);
+        top.add(tools, BorderLayout.EAST);
 
         JPanel tabRow = Ui.panel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        tabRow.add(Ui.button(PLAY, () -> showTab(PLAY)));
-        tabRow.add(Ui.button(RANKS, () -> showTab(RANKS)));
-        tabRow.add(Ui.button(STATS, () -> showTab(STATS)));
+        for (String tab : new String[] {PLAY, RANKS, STATS}) {
+            JButton button = Ui.button(tab, () -> showTab(tab));
+            tabButtons.put(tab, button);
+            tabRow.add(button);
+        }
         tabBody.add(play, PLAY);
         tabBody.add(ranks, RANKS);
         tabBody.add(stats, STATS);
@@ -95,6 +109,23 @@ public final class LobbyPanel extends MenuBackdrop {
         add(top, BorderLayout.NORTH);
         add(middle, BorderLayout.CENTER);
         add(status, BorderLayout.SOUTH);
+        showTab(PLAY);
+        showStatus(" ");
+        // The tip rotates only while the lobby is on screen.
+        addHierarchyListener(e -> {
+            if (isShowing()) {
+                tipTimer.start();
+            } else {
+                tipTimer.stop();
+            }
+        });
+    }
+
+    private void nextTip() {
+        tipIndex = (tipIndex + 1) % Tips.count();
+        if (showingTip) {
+            showStatus(" ");
+        }
     }
 
     public void showLoggedIn(String name, int rating) {
@@ -158,6 +189,11 @@ public final class LobbyPanel extends MenuBackdrop {
     /** Opening a tab asks the server for fresh numbers, so the tab is never stale. */
     private void showTab(String tab) {
         tabs.show(tabBody, tab);
+        tabBody.fadeIn();
+        tabButtons.forEach((name, button) -> {
+            button.putClientProperty("active", name.equals(tab));
+            button.repaint();
+        });
         if (myName.isEmpty()) {
             return;
         }
@@ -172,7 +208,9 @@ public final class LobbyPanel extends MenuBackdrop {
         who.setText(myName + "  (rating " + rating + ")");
     }
 
+    /** A blank message shows the current gameplay tip instead of an empty bar. */
     private void showStatus(String text) {
-        status.setText(text);
+        showingTip = text.isBlank();
+        status.setText(showingTip ? Tips.at(tipIndex) : text);
     }
 }

@@ -8,6 +8,7 @@ import java.awt.Graphics2D;
 import java.awt.LayoutManager;
 
 import javax.swing.BorderFactory;
+import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -56,11 +57,22 @@ public final class Ui {
             protected void paintComponent(Graphics graphics) {
                 Graphics2D g = (Graphics2D) graphics.create();
                 Theme.quality(g);
+                // A button marked "active" (the selected tab) stays sunk so the player can see where they are.
                 boolean down = getModel().isArmed() && getModel().isPressed();
-                Theme.Panel look = !isEnabled() ? Theme.Panel.DARK : down ? Theme.Panel.BUTTON_DOWN : Theme.Panel.BUTTON;
+                boolean sunk = down || Boolean.TRUE.equals(getClientProperty("active"));
+                Theme.Panel look = !isEnabled() ? Theme.Panel.DARK : sunk ? Theme.Panel.BUTTON_DOWN : Theme.Panel.BUTTON;
                 Theme.panel(g, look, 0, 0, getWidth(), getHeight(), 0.32);
-                Theme.centered(g, getText(), getWidth() / 2, getHeight() / 2 + (down ? 6 : 3), getFont(),
+                Theme.centered(g, getText(), getWidth() / 2, getHeight() / 2 + (sunk ? 6 : 3), getFont(),
                         isEnabled() ? Theme.TEXT : Theme.TEXT_DIM);
+                if (getModel().isRollover() && isEnabled() && !sunk) {
+                    // The hover glow: a pale wash so a button visibly answers the mouse.
+                    g.setColor(new Color(255, 255, 255, 55));
+                    g.fillRoundRect(4, 4, getWidth() - 8, getHeight() - 14, 10, 10);
+                }
+                if (getClientProperty("glyph") instanceof Icon glyph) {
+                    glyph.paintIcon(this, g, getWidth() / 2 - glyph.getIconWidth() / 2,
+                            getHeight() / 2 - glyph.getIconHeight() / 2 + (sunk ? 4 : 0));
+                }
                 g.dispose();
             }
         };
@@ -75,6 +87,24 @@ public final class Ui {
             Sound.play("click");
             onClick.run();
         });
+        return button;
+    }
+
+    /** An icon-only button; the tooltip says what it does, since there is no text. */
+    public static JButton iconButton(Icon glyph, String tooltip, Runnable onClick) {
+        JButton button = button("", onClick);
+        button.putClientProperty("glyph", glyph);
+        button.setToolTipText(tooltip);
+        button.getAccessibleContext().setAccessibleName(tooltip);
+        button.setPreferredSize(new Dimension(48, 42));
+        return button;
+    }
+
+    /** Shrinks a secondary button, so the one primary action on a screen stands out. */
+    public static JButton small(JButton button) {
+        button.setFont(Theme.font(14));
+        int width = button.getFontMetrics(button.getFont()).stringWidth(button.getText()) + 32;
+        button.setPreferredSize(new Dimension(Math.max(80, width), 36));
         return button;
     }
 
@@ -149,7 +179,7 @@ public final class Ui {
             }
         };
         panel.setOpaque(false);
-        panel.setBorder(BorderFactory.createEmptyBorder(24, 28, 26, 28));
+        panel.setBorder(BorderFactory.createEmptyBorder(16, 20, 16, 20));
         return panel;
     }
 }

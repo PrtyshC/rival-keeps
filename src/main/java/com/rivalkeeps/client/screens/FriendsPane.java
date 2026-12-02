@@ -48,6 +48,7 @@ final class FriendsPane extends JPanel {
             }
         });
 
+        // One button row (the add-friend field is its own row) keeps the card short enough for 720 px.
         JPanel friendButtons = Ui.panel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         friendButtons.add(challenge);
         friendButtons.add(remove);
@@ -55,10 +56,12 @@ final class FriendsPane extends JPanel {
         addRow.add(addName);
         addRow.add(Ui.button("Add friend", this::addFriend));
         addName.addActionListener(e -> addFriend());
-        JPanel underFriends = Ui.panel(new GridLayout(3, 1, 0, 6));
-        underFriends.add(record);
-        underFriends.add(friendButtons);
-        underFriends.add(addRow);
+        JPanel rows = Ui.panel(new GridLayout(2, 1, 0, 4));
+        rows.add(friendButtons);
+        rows.add(addRow);
+        JPanel underFriends = Ui.panel(new BorderLayout(0, 4));
+        underFriends.add(record, BorderLayout.NORTH);
+        underFriends.add(rows, BorderLayout.CENTER);
 
         JPanel top = Ui.panel(new BorderLayout(6, 6));
         top.add(Ui.title("Friends"), BorderLayout.NORTH);
@@ -72,7 +75,7 @@ final class FriendsPane extends JPanel {
         bottom.add(Ui.title("Friend requests"), BorderLayout.NORTH);
         bottom.add(Ui.scroll(requests), BorderLayout.CENTER);
         bottom.add(requestButtons, BorderLayout.SOUTH);
-        requests.setVisibleRowCount(3);
+        requests.setVisibleRowCount(2);
 
         add(top, BorderLayout.CENTER);
         add(bottom, BorderLayout.SOUTH);

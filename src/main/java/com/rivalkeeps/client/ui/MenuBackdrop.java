@@ -3,9 +3,12 @@ package com.rivalkeeps.client.ui;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.LayoutManager;
+import java.awt.Rectangle;
+import java.awt.event.HierarchyEvent;
 import java.awt.image.BufferedImage;
 
 import javax.swing.JPanel;
+import javax.swing.Timer;
 
 import com.rivalkeeps.client.ClientMain;
 import com.rivalkeeps.client.render.Background;
@@ -22,10 +25,25 @@ public class MenuBackdrop extends JPanel {
     private static BufferedImage field;
 
     private final String heading;
+    // Runs only while the screen is showing; each tick repaints just the two small knight areas.
+    private final transient Timer knights = new Timer(100, e -> {
+        for (Rectangle r : IdleKnights.regions(getWidth())) {
+            repaint(r);
+        }
+    });
 
     public MenuBackdrop(LayoutManager layout, String heading) {
         super(layout);
         this.heading = heading;
+        addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
+                if (isShowing()) {
+                    knights.start();
+                } else {
+                    knights.stop();
+                }
+            }
+        });
     }
 
     @Override
@@ -42,6 +60,7 @@ public class MenuBackdrop extends JPanel {
         int cx = getWidth() / 2;
         Theme.ribbon(g, Theme.Ribbon.RED, cx - 250, 14, 500, 84);
         Theme.centered(g, heading, cx, 66, Theme.font(38), Theme.TEXT);
+        IdleKnights.paint(g, getWidth(), System.currentTimeMillis());
         g.dispose();
     }
 }

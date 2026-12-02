@@ -11,14 +11,14 @@ import javax.swing.Icon;
 import javax.swing.JList;
 
 /**
- * Draws one friend in the list: a status dot (green online, orange in a match, yellow busy, grey offline),
+ * Draws one friend in the list: a status dot (green online, gold in a match or busy, grey offline),
  * then the name, rating and status in words. EDT only.
  */
 final class FriendRow extends DefaultListCellRenderer {
 
     private static final long serialVersionUID = 1L;
     private static final Color ONLINE = new Color(0x4CAF50);
-    private static final Color IN_MATCH = new Color(0xE8843A);
+    private static final Color IN_MATCH = new Color(0xE8B33A);
     private static final Color BUSY = new Color(0xE8B33A);
     private static final Color OFFLINE = new Color(0x8A8F94);
 

@@ -58,7 +58,12 @@ final class TutorialPainter {
         g.drawString(label, box.x + PAD, box.y + PAD + 6);
         int y = lines(g, box, box.y + PAD + 32, lines);
         if (!hint.isEmpty()) {
-            g.setFont(Theme.font(15));
+            // The hint is one line under the box height maths, so a long one shrinks instead of being cut off.
+            int size = 15;
+            g.setFont(Theme.font(size));
+            while (size > 11 && g.getFontMetrics().stringWidth(hint) > box.width - 2 * PAD) {
+                g.setFont(Theme.font(--size));
+            }
             g.setColor(Ui.ACCENT);
             g.drawString(hint, box.x + PAD, y + 4);
         }
