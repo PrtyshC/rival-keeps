@@ -74,11 +74,16 @@ public final class Icons {
             };
         }
         if (item instanceof DropKind drop) {
-            return sprites.image(switch (drop) {
-                case RELIC -> ArtMap.GOLD_STONE;
-                case CRATE -> ArtMap.WOOD;
-                default -> ArtMap.GOLD_PILE;
-            });
+            return switch (drop) {
+                case POWER_RALLY -> find(PowerType.RALLY);
+                case POWER_VOLLEY -> find(PowerType.VOLLEY);
+                case POWER_REPAIR -> find(PowerType.REPAIR);
+                case POWER_TAR -> find(PowerType.TAR);
+                case POWER_STREAK_SHIELD -> find(PowerType.STREAK_SHIELD);
+                case RELIC -> sprites.image(ArtMap.GOLD_STONE);
+                case CRATE -> sprites.image(ArtMap.WOOD);
+                case NOTHING, GOLD, CHEST, MILITIA, BOLT -> sprites.image(ArtMap.GOLD_PILE);
+            };
         }
         return Optional.empty();
     }

@@ -114,7 +114,8 @@ public final class ItemIcons {
         return switch (kind) {
             case RELIC -> new Color(0xC47CE8);
             case CRATE -> new Color(0xF08A3C);
-            default -> Theme.GOLD;
+            case POWER_RALLY, POWER_VOLLEY, POWER_REPAIR, POWER_TAR, POWER_STREAK_SHIELD -> new Color(0x4FC3F7);
+            case NOTHING, GOLD, CHEST, MILITIA, BOLT -> Theme.GOLD;
         };
     }
 
@@ -122,7 +123,12 @@ public final class ItemIcons {
         return switch (kind) {
             case RELIC -> "Relic";
             case CRATE -> "Crate";
-            default -> "Chest";
+            case POWER_RALLY -> "Rally Horn";
+            case POWER_VOLLEY -> "Arrow Volley";
+            case POWER_REPAIR -> "Repair Crews";
+            case POWER_TAR -> "Tar Pit";
+            case POWER_STREAK_SHIELD -> "Streak Shield";
+            case NOTHING, GOLD, CHEST, MILITIA, BOLT -> "Chest";
         };
     }
 }

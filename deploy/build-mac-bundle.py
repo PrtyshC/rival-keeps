@@ -20,6 +20,14 @@ PLAY_SH = (
     "#!/bin/sh\n"
     "# Starts Rival Keeps with the Java that ships in this folder.\n"
     'cd "$(dirname "$0")" || exit 1\n'
+    "# Files from the internet are quarantined; macOS then refuses the unsigned Java inside.\n"
+    'xattr -dr com.apple.quarantine . 2>/dev/null\n'
+    "# An Apple Silicon Java cannot run on an Intel chip. (The reverse works through Rosetta.)\n"
+    'if file runtime/Contents/Home/bin/java | grep -q arm64 && [ "$(uname -m)" = x86_64 ] '
+    '&& [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" != 1 ]; then\n'
+    '  echo "This download is for Apple Silicon Macs. Download the Intel version instead."\n'
+    "  exit 1\n"
+    "fi\n"
     "exec ./runtime/Contents/Home/bin/java -cp rival-keeps-1.0-all.jar "
     "com.rivalkeeps.client.ClientMain --host rivalkeeps.duckdns.org --port 5555\n"
 )
@@ -31,6 +39,8 @@ PLAYERS_TXT = (
     '3. Type "sh " with a space after it, drag play.sh from the RivalKeeps folder into the window, press Return.\n'
     "4. Make an account (3 to 16 letters, numbers or _) with a throwaway password, then log in.\n"
     "5. Choose Random match, or Play vs AI.\n"
+    'If macOS says the file is "damaged" or "cannot be opened", run this in Terminal, then try step 3 again: '
+    "xattr -dr com.apple.quarantine <the RivalKeeps folder, dragged in>\n"
     "The download must match your Mac: Apple menu, About This Mac shows Apple M-series or Intel. "
     "Nothing to install; needs internet.\n"
 )

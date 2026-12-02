@@ -94,20 +94,11 @@ class ShopBarTest {
     }
 
     @Test
-    void powerKeysUseTheMatchingPowerWhenReady() {
+    void onlyTheMeteorIsLeftInThePowersTabBecausePowersArePopups() {
         ShopBar shop = new ShopBar();
-        shop.update(withGold(300), Side.A);
-        Message message = shop.powerHotkey('z');
-        assertEquals(MessageType.USE_POWER, message.type());
-        assertEquals(PowerType.RALLY.name(), message.fields().get(0));
-        assertNull(shop.powerHotkey('q'));
-    }
-
-    @Test
-    void aPowerOnCooldownIsNotSentAgain() {
-        ShopBar shop = new ShopBar();
-        shop.update(withGold(300, Map.of(PowerType.RALLY, 5000L)), Side.A);
-        assertNull(shop.powerHotkey('z'));
+        shop.update(withGold(10_000), Side.A);
+        clickTab(shop, TAB_POWERS);
+        assertEquals(1, shop.itemsOfTab().size(), "only the Meteor is left in the Powers tab");
     }
 
     @Test
@@ -115,7 +106,7 @@ class ShopBarTest {
         ShopBar shop = new ShopBar();
         shop.update(withGold(20_000), Side.A);
         clickTab(shop, TAB_POWERS);
-        ShopBar.Click click = clickItem(shop, 5);
+        ShopBar.Click click = clickItem(shop, 0);
         assertTrue(click.confirm());
         assertEquals(PowerType.METEOR.name(), click.message().fields().get(0));
     }
@@ -125,7 +116,7 @@ class ShopBarTest {
         ShopBar shop = new ShopBar();
         shop.update(withGold(20_000), Side.A);
         clickTab(shop, TAB_POWERS);
-        assertFalse(clickItem(shop, 0).confirm());
+        assertTrue(clickItem(shop, 0).confirm(), "the Powers row now holds only the Meteor");
         clickTab(shop, TAB_TROOPS);
         assertEquals(MessageType.BUY_TROOP, clickItem(shop, 0).message().type());
     }

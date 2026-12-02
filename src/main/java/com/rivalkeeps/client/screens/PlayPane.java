@@ -82,6 +82,8 @@ final class PlayPane extends JPanel {
 
         row(Ui.title("Play"));
         row(tutorialRow);
+        row(note("Tutorial: a guided practice match that teaches typing arrows for gold, sending troops and building."));
+        row(note("Advanced tutorial: towers, upgrades, powers and popups, for when you know the basics."));
         row(queueRow);
         row(Ui.label("Or play the computer, at the level you choose:"));
         row(aiRow);
@@ -96,6 +98,14 @@ final class PlayPane extends JPanel {
     }
 
     private int rows;
+
+    /** A dim one-line explanation under a button. */
+    private static JLabel note(String text) {
+        JLabel label = Ui.label(text);
+        label.setFont(Theme.font(13));
+        label.setForeground(Ui.TEXT_DIM);
+        return label;
+    }
 
     private void row(JComponent part) {
         GridBagConstraints c = new GridBagConstraints();

@@ -7,6 +7,7 @@ import com.rivalkeeps.shared.Arena;
 import com.rivalkeeps.shared.DropKind;
 import com.rivalkeeps.shared.Message;
 import com.rivalkeeps.shared.MessageType;
+import com.rivalkeeps.shared.PowerType;
 import com.rivalkeeps.shared.Side;
 
 /**
@@ -71,9 +72,20 @@ final class ClaimableItems {
             case CHEST -> Economy.addGold(s, side, (long) s.config().setting("chest_gold"));
             case RELIC -> s.side(side).startGoldenHour((long) s.config().setting("golden_hour_ms"));
             case CRATE -> sabotage(s, side);
+            case POWER_RALLY -> usePower(s, side, PowerType.RALLY);
+            case POWER_VOLLEY -> usePower(s, side, PowerType.VOLLEY);
+            case POWER_REPAIR -> usePower(s, side, PowerType.REPAIR);
+            case POWER_TAR -> usePower(s, side, PowerType.TAR);
+            case POWER_STREAK_SHIELD -> usePower(s, side, PowerType.STREAK_SHIELD);
             default -> throw new IllegalStateException("not a claimable kind: " + item.kind());
         }
         return ActionResult.OK;
+    }
+
+    /** A popup power is free: it skips the cost and cooldown that Actions checks for a shop purchase. */
+    private static void usePower(MatchState s, Side side, PowerType type) {
+        Power.of(type).activate(s, side);
+        s.show("POWER_USED", side, type);
     }
 
     /** Sabotage Crate: one random enemy tower loses a share of its max HP. Nothing happens if it has none. */

@@ -236,7 +236,8 @@ public final class BattleState {
         String word = switch (kind) {
             case RELIC -> "GOLDEN HOUR!";
             case CRATE -> "SABOTAGE!";
-            default -> "CHEST!";
+            case POWER_RALLY, POWER_VOLLEY, POWER_REPAIR, POWER_TAR, POWER_STREAK_SHIELD -> "POWER!";
+            case NOTHING, GOLD, CHEST, MILITIA, BOLT -> "CHEST!";
         };
         fx.texts().add(word, x, ScreenLayout.LANE_Y - 80, Theme.GOLD, 28, nowMs);
         Sound.play(kind == DropKind.RELIC ? "golden_hour" : "chest");

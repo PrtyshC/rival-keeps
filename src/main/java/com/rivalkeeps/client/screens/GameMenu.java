@@ -8,6 +8,7 @@ import java.util.List;
 import com.rivalkeeps.client.ClientMain;
 import com.rivalkeeps.client.audio.Sound;
 import com.rivalkeeps.client.render.Theme;
+import com.rivalkeeps.client.ui.VolumeRows;
 
 /**
  * The boxes that open over the battle: the Esc menu (sound and music volume, surrender) and the yes-or-no
@@ -29,12 +30,18 @@ final class GameMenu {
     private String question;
     private Runnable onYes;
     private Runnable onSurrender = () -> { };
+    private Runnable onGlossary = () -> { };
     private int top;
     private int height;
 
     /** What "Surrender" in the menu does once the player has confirmed it. */
     void onSurrender(Runnable action) {
         onSurrender = action;
+    }
+
+    /** What "Glossary" in the menu does. The match is not paused: the server keeps simulating behind it. */
+    void onGlossary(Runnable action) {
+        onGlossary = action;
     }
 
     boolean isOpen() {
@@ -73,30 +80,23 @@ final class GameMenu {
         open = true;
         title = "Menu";
         question = null;
-        height = 330;
+        height = 386;
         top = (ClientMain.HEIGHT - height) / 2;
         buttons.clear();
         volumeRow(top + 70, false);
         volumeRow(top + 130, true);
         buttons.add(new Button(new Rectangle(CX - 170, top + 200, 340, 46), "Back to the battle", false,
                 this::close));
-        buttons.add(new Button(new Rectangle(CX - 170, top + 256, 340, 46), "Surrender", true,
+        buttons.add(new Button(new Rectangle(CX - 170, top + 256, 340, 46), "Glossary", false,
+                () -> onGlossary.run()));
+        buttons.add(new Button(new Rectangle(CX - 170, top + 312, 340, 46), "Surrender", true,
                 () -> ask("Surrender", "Give up this match? The other lord wins.", onSurrender)));
         Sound.play("click");
     }
 
     private void volumeRow(int y, boolean music) {
-        buttons.add(new Button(new Rectangle(CX + 10, y, 46, 42), "-", false, () -> changeVolume(music, -1)));
-        buttons.add(new Button(new Rectangle(CX + 140, y, 46, 42), "+", false, () -> changeVolume(music, 1)));
-    }
-
-    private static void changeVolume(boolean music, int by) {
-        if (music) {
-            Sound.musicLevel(Sound.musicLevel() + by);
-        } else {
-            Sound.effectsLevel(Sound.effectsLevel() + by);
-            Sound.play("coin");
-        }
+        buttons.add(new Button(new Rectangle(CX + 10, y, 46, 42), "-", false, () -> VolumeRows.change(music, -1)));
+        buttons.add(new Button(new Rectangle(CX + 140, y, 46, 42), "+", false, () -> VolumeRows.change(music, 1)));
     }
 
     private void answerYes() {
@@ -153,6 +153,6 @@ final class GameMenu {
         g.setFont(Theme.font(20));
         g.setColor(Theme.INK);
         g.drawString(label, CX - 180, y + 29);
-        Theme.centered(g, level == 0 ? "off" : Integer.toString(level), CX + 98, y + 29, Theme.font(22), Theme.GOLD);
+        Theme.centered(g, VolumeRows.levelText(level), CX + 98, y + 29, Theme.font(22), Theme.GOLD);
     }
 }

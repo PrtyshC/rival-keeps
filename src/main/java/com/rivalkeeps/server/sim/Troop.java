@@ -19,6 +19,8 @@ public final class Troop extends Entity {
     private final boolean fromBarracks;
     private final Map<StatusEffectType, StatusEffect> effects = new EnumMap<>(StatusEffectType.class);
     private long attackCooldownMs;
+    /** Time left in which a new stun is ignored; it starts when a stun ends. */
+    private long stunImmuneMs;
     /** Only the Knight starts with a charge: its first hit deals double damage. */
     private boolean charged;
 
@@ -45,6 +47,14 @@ public final class Troop extends Entity {
         return effects.containsKey(type);
     }
 
+    void grantStunImmunity(long ms) {
+        stunImmuneMs = ms;
+    }
+
+    void tickStunImmunity(long dt) {
+        stunImmuneMs = Math.max(0, stunImmuneMs - dt);
+    }
+
     void tickAttackCooldown(long dt) {
         attackCooldownMs -= dt;
     }
@@ -64,8 +74,11 @@ public final class Troop extends Entity {
         return wasCharged;
     }
 
-    /** Applying an effect again refreshes its timer. */
+    /** Applying an effect again refreshes its timer. A stun is ignored while stunned or immune, so no chain-stun. */
     void applyEffect(StatusEffectType type, Side source, long durationMs) {
+        if (type == StatusEffectType.STUN && (stunImmuneMs > 0 || effects.containsKey(type))) {
+            return;
+        }
         effects.put(type, new StatusEffect(source, durationMs));
     }
 

@@ -8,3 +8,5 @@ RIVAL KEEPS
 
 The game needs an internet connection to the game server. Nothing else to install.
 If Windows says it does not recognise the app, click "More info", then "Run anyway".
+
+Mac: see the download page for the Mac steps. If macOS says the file is damaged, run: xattr -dr com.apple.quarantine <the RivalKeeps folder>

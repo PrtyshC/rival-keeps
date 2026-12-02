@@ -136,14 +136,9 @@ public final class AiLord implements MessageSink {
     }
 
     private void tryUsePower(Snapshot s) {
-        PowerType type = PowerType.values()[rng.nextInt(PowerType.values().length)];
-        // The AI keeps to the repeatable powers. Meteor is a once-per-match purchase it does not make.
-        if (type == PowerType.METEOR) {
-            return;
-        }
-        boolean ready = s.cooldowns().getOrDefault(type, 0L) == 0 && !s.activePowers().containsKey(type);
-        if (ready && config.powers().get(type).cost() <= s.myGold()) {
-            match.submit(SIDE, new PlayerAction.UsePower(type));
+        // The other five powers now arrive as popups, so the shop only sells the Meteor. The match refuses a repeat.
+        if (config.powers().get(PowerType.METEOR).cost() <= s.myGold()) {
+            match.submit(SIDE, new PlayerAction.UsePower(PowerType.METEOR));
         }
     }
 

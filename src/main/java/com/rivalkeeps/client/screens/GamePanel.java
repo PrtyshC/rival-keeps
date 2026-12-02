@@ -46,8 +46,8 @@ public final class GamePanel extends JPanel {
     private static final Logger LOG = Logger.getLogger(GamePanel.class.getName());
 
     private static final long FRAME_MS = 16;
-    private static final String[][] ARROW_KEYS = {{"UP", "U"}, {"DOWN", "D"}, {"LEFT", "L"}, {"RIGHT", "R"}};
-    private static final String POWER_KEYS = "ZXCVB";
+    private static final long SIDE_BANNER_MS = 6000;
+    private static final String[][] ARROW_KEYS = {{"UP", "U", "W"}, {"DOWN", "D", "S"}, {"LEFT", "L", "A"}, {"RIGHT", "R", "D"}};
 
     private final GameLink server;
     private final SnapshotInterpolator interpolator =
@@ -67,6 +67,7 @@ public final class GamePanel extends JPanel {
     private ServerConnection.Received lastSeen;
     private Frame frame;
     private Side mySide;
+    private long sideBannerUntilMs;
 
     public GamePanel(GameLink server) {
         this.server = server;
@@ -86,6 +87,7 @@ public final class GamePanel extends JPanel {
         };
         addMouseListener(mouse);
         addMouseMotionListener(mouse);
+        menu.onGlossary(() -> GlossaryDialog.show(this, true));
         menu.onSurrender(() -> send(Message.of(MessageType.SURRENDER)));
         bindKeys();
         frameTimer = new Timer((int) FRAME_MS, e -> onFrame());
@@ -132,6 +134,7 @@ public final class GamePanel extends JPanel {
         switch (message.type()) {
             case MATCH_START -> {
                 mySide = Side.valueOf(message.fields().get(1));
+                sideBannerUntilMs = now + SIDE_BANNER_MS;
                 battle.opponent(message.fields().get(2));
                 server.send(Message.of(MessageType.READY, message.fields().get(0)));
                 // The record against this opponent, for the end card.
@@ -189,6 +192,9 @@ public final class GamePanel extends JPanel {
             g.setClip(null);
             battle.drawScreen(g, now);
             hud.draw(g, frame, mySide, battle.opponent(), battle.banner(now), now);
+            if (now < sideBannerUntilMs) {
+                hud.drawSideBanner(g, mySide);
+            }
             battle.drawMinigame(g, frame.snapshot(), now);
             shop.draw(g, now);
             notices.draw(g, battle.isEnded() || battle.isPaused(), now);
@@ -257,14 +263,13 @@ public final class GamePanel extends JPanel {
     private void bindKeys() {
         for (String[] arrow : ARROW_KEYS) {
             char code = arrow[1].charAt(0);
+            // WASD does the same as the arrow keys, for players whose left hand rests there.
             bind(arrow[0], () -> send(battle.arrow(code, System.currentTimeMillis())));
+            bind(arrow[2], () -> send(battle.arrow(code, System.currentTimeMillis())));
         }
         for (int n = 1; n <= TroopType.values().length; n++) {
             int number = n;
             bind(Integer.toString(n), () -> send(shop.troopHotkey(number)));
-        }
-        for (char key : POWER_KEYS.toCharArray()) {
-            bind(Character.toString(key), () -> send(shop.powerHotkey(key)));
         }
         bind("M", () -> {
             if (shop.canAffordMeteor()) {

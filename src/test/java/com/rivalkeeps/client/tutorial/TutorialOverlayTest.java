@@ -116,7 +116,7 @@ class TutorialOverlayTest {
             if (step.id().equals("buy-upgrade")) {
                 assertTrue(step.text().contains("1. Click Upgrades. 2. Click any upgrade card."));
             }
-            if (step.id().equals("build-tower") || step.id().equals("buy-troop") || step.id().equals("use-power")) {
+            if (step.id().equals("build-tower") || step.id().equals("buy-troop")) {
                 assertTrue(step.text().contains("1. Click ") && step.text().contains("2. "), step.id());
             }
         }

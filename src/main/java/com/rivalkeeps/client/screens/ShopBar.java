@@ -18,7 +18,7 @@ import com.rivalkeeps.shared.TroopType;
 import com.rivalkeeps.shared.UpgradeType;
 
 /**
- * The shop in the bottom-right box, with four tabs: Troops, Towers, Upgrades and Powers (spec 3.4).
+ * The shop in the bottom-right box, with four tabs: Troops, Towers, Upgrades and Powers (spec 3.4). The Powers tab sells only the Meteor.
  * Clicks and keys turn into protocol messages. Buttons you cannot afford are greyed out and do nothing.
  * The server still checks everything; the greying is only a convenience. This class is the shop's rules;
  * ShopPainter draws it. Swing thread only.
@@ -30,10 +30,6 @@ public final class ShopBar {
     }
 
     enum Tab { TROOPS, TOWERS, UPGRADES, POWERS }
-
-    private static final String POWER_KEYS = "ZXCVB";
-    private static final PowerType[] HOTKEY_POWERS = {
-            PowerType.RALLY, PowerType.VOLLEY, PowerType.REPAIR, PowerType.TAR, PowerType.STREAK_SHIELD};
 
     private final ShopPainter painter = new ShopPainter(this);
     private Tab tab = Tab.TROOPS;
@@ -102,30 +98,12 @@ public final class ShopBar {
         return heard(affordable(types[number - 1]) ? buy(types[number - 1]) : null, "recruit");
     }
 
-    /** Keys Z, X, C, V and B use Rally, Volley, Repair, Tar Pit and Streak Shield. */
-    public Message powerHotkey(char key) {
-        int index = POWER_KEYS.indexOf(Character.toUpperCase(key));
-        if (index < 0) {
-            return null;
-        }
-        PowerType type = HOTKEY_POWERS[index];
-        return heard(affordable(type) && cooldownLeft(type) <= 0 ? usePower(type) : null, "buy");
-    }
-
-    /** The hotkey shown on an item's button: 1 to 8 for troops, a letter for powers, or "". */
+    /** The hotkey shown on an item's button: 1 to 8 for troops, M for the Meteor, or "". */
     static String hotkeyOf(Enum<?> item) {
         if (item instanceof TroopType type) {
             return Integer.toString(type.ordinal() + 1);
         }
-        if (item instanceof PowerType type) {
-            for (int i = 0; i < HOTKEY_POWERS.length; i++) {
-                if (HOTKEY_POWERS[i] == type) {
-                    return POWER_KEYS.substring(i, i + 1);
-                }
-            }
-            return "M";
-        }
-        return "";
+        return item == PowerType.METEOR ? "M" : "";
     }
 
     /** The Meteor cost, for the confirmation text. */
@@ -197,7 +175,7 @@ public final class ShopBar {
             case TROOPS -> List.<Enum<?>>of(TroopType.values());
             case TOWERS -> List.<Enum<?>>of(TowerType.values());
             case UPGRADES -> List.<Enum<?>>of(UpgradeType.values());
-            case POWERS -> List.<Enum<?>>of(PowerType.values());
+            case POWERS -> List.<Enum<?>>of(PowerType.METEOR);
         };
     }
 

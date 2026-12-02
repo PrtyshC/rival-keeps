@@ -117,6 +117,33 @@ class SimulationTest {
     }
 
     @Test
+    void bolasStunsAGriffinForOneSecondAndStopsIt() {
+        MatchState s = match();
+        assertEquals(ActionResult.OK, s.buildTower(Side.B, 3, TowerType.BOLAS)); // x = 550, range 150
+        Troop griffin = s.placeTroop(Side.A, TroopType.GRIFFIN, 420, false);
+        Simulation.step(s, TICK);
+        assertTrue(griffin.hasEffect(StatusEffectType.STUN));
+        assertFalse(griffin.hasEffect(StatusEffectType.SLOW), "a flyer is stunned, not slowed");
+        double x = griffin.x();
+        ticks(s, 10);
+        assertEquals(x, griffin.x(), 1e-9, "a stunned troop does not walk");
+    }
+
+    @Test
+    void stunEndsAfterOneSecondAndImmunityStopsAChain() {
+        MatchState s = match();
+        Troop griffin = s.placeTroop(Side.A, TroopType.GRIFFIN, 100, false);
+        griffin.applyEffect(StatusEffectType.STUN, Side.B, 1000);
+        ticks(s, 20); // 1000 ms: the stun ends on this tick
+        assertFalse(griffin.hasEffect(StatusEffectType.STUN));
+        griffin.applyEffect(StatusEffectType.STUN, Side.B, 1000);
+        assertFalse(griffin.hasEffect(StatusEffectType.STUN), "immune right after a stun");
+        ticks(s, 80); // 4000 ms of immunity
+        griffin.applyEffect(StatusEffectType.STUN, Side.B, 1000);
+        assertTrue(griffin.hasEffect(StatusEffectType.STUN), "immunity has worn off");
+    }
+
+    @Test
     void slowHalvesSpeedForThreeSecondsThenEnds() {
         MatchState s = match();
         Troop scout = s.placeTroop(Side.A, TroopType.SCOUT, 100, false);

@@ -145,7 +145,7 @@ Mac downloads: get Temurin 21 JRE `.tar.gz` files for macOS (aarch64 and x64) fr
 python -I deploy/build-mac-bundle.py jre.tar.gz build/mac-bundle/RivalKeeps-Mac-AppleSilicon.tar.gz . target/rival-keeps-1.0-all.jar
 ```
 
-The Intel one is named `RivalKeeps-Mac-Intel.tar.gz`. Neither has been tried on a real Mac yet.
+The Intel one is named `RivalKeeps-Mac-Intel.tar.gz`. Neither has been tried on a real Mac yet. `play.sh` clears the macOS quarantine flag (`xattr -dr com.apple.quarantine`) and stops with a message if an Apple Silicon bundle is run on an Intel Mac. Check a bundle's chip with `tar -xzOf bundle.tar.gz RivalKeeps/runtime/Contents/Home/bin/java | head -c 8 | od -An -tx1`: `cf fa ed fe 0c 00 00 01` is arm64, `... 07 00 00 01` is x86_64.
 
 First setup on the VM, with `deploy/Caddyfile` copied to `/tmp`:
 

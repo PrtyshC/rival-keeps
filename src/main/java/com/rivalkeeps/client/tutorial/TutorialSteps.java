@@ -34,7 +34,7 @@ final class TutorialSteps {
             "welcome", "Welcome to Rival Keeps! Destroy the enemy castle before they destroy yours.",
             "castles", "The blue castle on the left is yours, the red one on the right is the enemy's. "
                     + "The bars at the top show how healthy each castle is; the first to fall loses.",
-            "arrows", "Arrows appear in this box. Press the same arrow keys in the same order to earn gold.",
+            "arrows", "Arrows appear in this box. Press the same arrow keys (or WASD) in the same order to earn gold.",
             "streak", "Several right sequences in a row make a streak that pays more gold; a wrong key resets it.",
             "troops", "Troops walk toward the enemy castle and fight by themselves. "
                     + "Gold buys them in the Troops tab.",
@@ -77,7 +77,6 @@ final class TutorialSteps {
         long cheapestTroop = c.troops().values().stream().mapToLong(t -> t.cost()).min().orElse(0);
         long cheapestTower = c.towers().values().stream().mapToLong(t -> t.cost()).min().orElse(0);
         long cheapestUpgrade = c.upgrades().values().stream().mapToLong(u -> u.costs().get(0)).min().orElse(0);
-        long shieldCost = c.powers().get(PowerType.STREAK_SHIELD).cost();
 
         explain(steps, "welcome", Spot.NONE,
                 "Welcome to Rival Keeps! Destroy the enemy castle before they destroy yours. "
@@ -89,10 +88,10 @@ final class TutorialSteps {
                 "The bars at the top show how healthy each castle is. The clock in the middle shows how long "
                         + "the match has run. Your gold is in the shop box, bottom right.");
         explain(steps, "gold", Spot.GOLD,
-                "Gold buys troops, towers, upgrades and powers. You earn gold by typing arrows. "
+                "Gold buys troops, towers, upgrades and the Meteor. You earn gold by typing arrows. "
                         + "In this lesson you start with " + (long) c.setting("tutorial_start_gold") + " gold.");
         explain(steps, "arrows", Spot.MINIGAME,
-                "Arrows appear in this box. Press the same arrow keys on your keyboard, in the same order. "
+                "Arrows appear in this box. Press the same arrow keys (or WASD) on your keyboard, in the same order. "
                         + "Each finished sequence pays gold.");
         action(steps, "type", Spot.MINIGAME,
                 "Your turn! Type the arrows and finish " + goal + " sequences.", BASE, 0, null,
@@ -133,13 +132,9 @@ final class TutorialSteps {
         action(steps, "buy-upgrade", Spot.TAB_UPGRADES,
                 "Buy an upgrade. 1. Click Upgrades. 2. Click any upgrade card.", with(BASE, MessageType.BUY_UPGRADE), cheapestUpgrade,
                 null, p -> levels(p.now()) > levels(p.start()));
-        explain(steps, "powers", Spot.TAB_POWERS,
-                "Powers are special moves you can use again once their cooldown ends. Press Z, X, C, V or B, "
-                        + "or click them in the Powers tab. Streak Shield (B) keeps your streak after a wrong key.");
-        action(steps, "use-power", Spot.TAB_POWERS,
-                "Use the Streak Shield. 1. Click Powers. 2. Click Streak Shield, or press B.",
-                with(BASE, MessageType.USE_POWER), shieldCost, PowerType.STREAK_SHIELD,
-                p -> shieldUsed(p.now()));
+        explain(steps, "powers", Spot.MY_HALF,
+                "Powers pop up on your half of the road, like chests, and are free. Click one before it fades "
+                        + "to use it. The Powers tab in the shop sells only the Meteor.");
         explain(steps, "meteor", Spot.SHOP,
                 "The Meteor costs " + c.powers().get(PowerType.METEOR).cost() + " gold and can be used once per "
                         + "match. Press M and confirm, and after a short fall it destroys the enemy castle. "
@@ -149,7 +144,7 @@ final class TutorialSteps {
                         + (long) c.setting("item_lifetime_ms") / 1000 + " seconds. A chest gives "
                         + (long) c.setting("chest_gold") + " gold, a relic multiplies the gold your arrows pay by "
                         + (long) c.setting("golden_hour_multiplier") + " for "
-                        + (long) c.setting("golden_hour_ms") / 1000 + " seconds, and a crate damages one enemy tower.");
+                        + (long) c.setting("golden_hour_ms") / 1000 + " seconds, a crate damages one enemy tower, and a power is free to use.");
         explain(steps, "overtime", Spot.CLOCK,
                 "After " + (long) c.setting("overtime_start_ms") / 60_000 + " minutes the match goes into "
                         + "overtime. From then on all gold you earn is multiplied by "
@@ -191,10 +186,5 @@ final class TutorialSteps {
 
     private static long levels(Snapshot s) {
         return s == null ? 0 : s.upgradesA().values().stream().mapToLong(Integer::longValue).sum();
-    }
-
-    private static boolean shieldUsed(Snapshot s) {
-        return s != null && (s.activePowers().containsKey(PowerType.STREAK_SHIELD)
-                || s.cooldowns().getOrDefault(PowerType.STREAK_SHIELD, 0L) > 0);
     }
 }

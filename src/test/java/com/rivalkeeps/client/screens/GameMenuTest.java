@@ -44,7 +44,7 @@ class GameMenuTest {
         assertEquals(0, surrendered[0], "Enter does nothing in the plain menu");
 
         // Surrender is the last button of the menu. It asks first; only the Yes after it surrenders.
-        menu.click(CX, CY + 114);
+        menu.click(CX, CY + 142);
         assertEquals(0, surrendered[0]);
         assertTrue(menu.isOpen(), "the question is now open");
         menu.enter();
@@ -73,7 +73,7 @@ class GameMenuTest {
         g.dispose();
         int before = Sound.musicLevel();
         for (int i = 0; i < 30; i++) {
-            menu.click(CX + 163, CY - 14);
+            menu.click(CX + 163, CY - 42);
         }
         assertEquals(10, Sound.musicLevel(), "the + button stops at 10");
         Sound.musicLevel(before);

@@ -57,13 +57,14 @@ class TutorialScriptTest {
         List<String> ids = steps.stream().map(TutorialStep::id).toList();
         List<String> wanted = List.of("castles", "hud", "gold", "arrows", "type", "streak", "shop", "troops",
                 "buy-troop", "watch", "hotkeys", "towers", "build-tower", "sell", "upgrades", "buy-upgrade",
-                "powers", "use-power", "meteor", "drops", "overtime", "menu", "loop", "free");
+                "powers", "meteor", "drops", "overtime", "menu", "loop", "free");
         assertTrue(ids.containsAll(wanted), ids.toString());
         assertTrue(ids.indexOf("type") < ids.indexOf("buy-troop"));
         assertTrue(ids.indexOf("buy-troop") < ids.indexOf("build-tower"));
         assertTrue(ids.indexOf("build-tower") < ids.indexOf("buy-upgrade"));
-        assertTrue(ids.indexOf("buy-upgrade") < ids.indexOf("use-power"));
-        assertTrue(ids.indexOf("use-power") < ids.indexOf("meteor"));
+        assertTrue(ids.indexOf("buy-upgrade") < ids.indexOf("powers"));
+        assertTrue(ids.indexOf("powers") < ids.indexOf("meteor"));
+        assertFalse(ids.contains("use-power"), "powers are popups now, not a shop step");
     }
 
     @Test
@@ -114,9 +115,6 @@ class TutorialScriptTest {
         skipTo(script, "buy-upgrade");
         script.observe(snap(21_000, 700, List.of(), Map.of(UpgradeType.MASONRY, 1), Map.of()));
         assertTrue(script.update());
-        skipTo(script, "use-power");
-        script.observe(snap(22_000, 700, List.of(), Map.of(), Map.of(PowerType.STREAK_SHIELD, 90_000L)));
-        assertTrue(script.update());
     }
 
     @Test
@@ -144,11 +142,8 @@ class TutorialScriptTest {
         assertTrue(script.filter().test(Message.of(MessageType.BUY_TROOP, "MILITIA")));
         assertFalse(script.filter().test(Message.of(MessageType.BUY_TROOP, "SAPPER")), "too dear for a lesson");
         assertFalse(script.filter().test(Message.of(MessageType.BUILD_TOWER, "0", "ARROW_TOWER")));
-        skipTo(script, "use-power");
-        assertTrue(script.filter().test(Message.of(MessageType.USE_POWER, "STREAK_SHIELD")));
+        assertFalse(script.filter().test(Message.of(MessageType.USE_POWER, "STREAK_SHIELD")));
         assertFalse(script.filter().test(Message.of(MessageType.USE_POWER, "METEOR")));
-        assertFalse(script.filter().test(Message.of(MessageType.USE_POWER, "RALLY")));
-        assertFalse(script.filter().test(Message.of(MessageType.USE_POWER, "nonsense")));
     }
 
     @Test

@@ -17,6 +17,7 @@ import com.rivalkeeps.shared.MessageType;
 import com.rivalkeeps.shared.PowerType;
 import com.rivalkeeps.shared.Side;
 import com.rivalkeeps.shared.TowerType;
+import com.rivalkeeps.shared.TroopType;
 
 /** The arrow minigame, the claimable items, surrender and the meteor's notices (spec 3.6 and phase 5). */
 class MinigameTest {
@@ -183,6 +184,19 @@ class MinigameTest {
         long id = idOf(first(afterFirst, MessageType.ITEM_SPAWN));
         assertEquals(ActionResult.OK, s.claimItem(Side.A, id));
         assertEquals(before - (int) (tower.maxHp() * 0.25), tower.hp());
+    }
+
+    @Test
+    void aPopupPowerIsFreeAndWorksWithoutCostOrCooldown() {
+        MatchState s = match(withDrop(DropKind.POWER_VOLLEY), 0);
+        Troop enemy = s.placeTroop(Side.B, TroopType.MILITIA, 300, false);
+        List<Notice> afterFirst = submitRight(s, Side.A, last(s.drainNotices(), MessageType.SEQ_NEW, Side.A));
+        long id = idOf(first(afterFirst, MessageType.ITEM_SPAWN));
+        long gold = s.gold(Side.A);
+        assertEquals(ActionResult.OK, s.claimItem(Side.A, id));
+        assertTrue(s.gold(Side.A) >= gold, "no cost (a kill may even pay a bounty)");
+        assertTrue(enemy.isDead(), "the volley hit the enemy on A's half");
+        assertEquals(0, s.cooldownLeftMs(Side.A, PowerType.VOLLEY), "no cooldown either");
     }
 
     @Test

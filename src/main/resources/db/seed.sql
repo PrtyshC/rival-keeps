@@ -15,7 +15,7 @@ INSERT OR IGNORE INTO troop_defs VALUES ('SAPPER', 'Sapper', 400, 120, 450, 25, 
 INSERT OR IGNORE INTO tower_defs VALUES ('ARROW_TOWER', 'Archer Tower', 150, 450, 12, 170, 1000, 0, 'BOTH', 'NONE', 0, 'Hits the enemy troop nearest your castle');
 INSERT OR IGNORE INTO tower_defs VALUES ('BALLISTA', 'Ballista', 300, 550, 50, 230, 2500, 0, 'GROUND', 'NONE', 0, 'Double damage vs Armored and Siege');
 INSERT OR IGNORE INTO tower_defs VALUES ('FIRE_POT', 'Fire Pot', 350, 500, 22, 130, 2000, 45, 'GROUND', 'NONE', 0, 'Splash on ground troops');
-INSERT OR IGNORE INTO tower_defs VALUES ('BOLAS', 'Bolas Tower', 200, 400, 8, 150, 1500, 0, 'GROUND', 'SLOW', 0, 'Slows target 50% for 3 s');
+INSERT OR REPLACE INTO tower_defs VALUES ('BOLAS', 'Bolas Tower', 200, 400, 8, 150, 1500, 0, 'BOTH', 'SLOW', 0, 'Slows ground troops 50% for 3 s; stuns a Griffin for 1 s');
 INSERT OR IGNORE INTO tower_defs VALUES ('WINDLASS', 'Windlass', 200, 400, 30, 200, 1500, 0, 'AIR', 'NONE', 0, 'Air only');
 INSERT OR IGNORE INTO tower_defs VALUES ('CAULDRON', 'Cauldron', 260, 450, 0, 120, 3000, 0, 'GROUND', 'POISON', 0, '6 damage per second for 4 s');
 INSERT OR IGNORE INTO tower_defs VALUES ('BARRACKS', 'Barracks', 240, 500, 0, 0, 0, 0, 'NONE', 'SPAWN_MILITIA', 12000, 'Spawns a free militia every 12 s; max 3 alive');
@@ -36,14 +36,20 @@ INSERT OR IGNORE INTO power_defs VALUES ('TAR', 'Tar Pit', 200, 45000, 8000, 0, 
 INSERT OR IGNORE INTO power_defs VALUES ('STREAK_SHIELD', 'Streak Shield', 300, 120000, 30000, 0, 0, 'A wrong key does not break your streak');
 INSERT OR IGNORE INTO power_defs VALUES ('METEOR', 'Meteor', 10000, 0, 5000, 1, 0, 'Destroys the enemy castle; once per match');
 
-INSERT OR IGNORE INTO drop_defs VALUES (1, 45, 'NOTHING', 0);
-INSERT OR IGNORE INTO drop_defs VALUES (46, 65, 'GOLD', 25);
-INSERT OR IGNORE INTO drop_defs VALUES (66, 75, 'GOLD', 100);
-INSERT OR IGNORE INTO drop_defs VALUES (76, 82, 'CHEST', 150);
-INSERT OR IGNORE INTO drop_defs VALUES (83, 88, 'RELIC', 0);
-INSERT OR IGNORE INTO drop_defs VALUES (89, 93, 'MILITIA', 0);
-INSERT OR IGNORE INTO drop_defs VALUES (94, 97, 'BOLT', 40);
-INSERT OR IGNORE INTO drop_defs VALUES (98, 100, 'CRATE', 0);
+-- Rolls 34-45 (12%) are free powers that pop up on the lane like chests. REPLACE so a live database re-cuts the table.
+INSERT OR REPLACE INTO drop_defs VALUES (1, 33, 'NOTHING', 0);
+INSERT OR REPLACE INTO drop_defs VALUES (34, 36, 'POWER_RALLY', 0);
+INSERT OR REPLACE INTO drop_defs VALUES (37, 38, 'POWER_VOLLEY', 0);
+INSERT OR REPLACE INTO drop_defs VALUES (39, 40, 'POWER_REPAIR', 0);
+INSERT OR REPLACE INTO drop_defs VALUES (41, 43, 'POWER_TAR', 0);
+INSERT OR REPLACE INTO drop_defs VALUES (44, 45, 'POWER_STREAK_SHIELD', 0);
+INSERT OR REPLACE INTO drop_defs VALUES (46, 65, 'GOLD', 25);
+INSERT OR REPLACE INTO drop_defs VALUES (66, 75, 'GOLD', 100);
+INSERT OR REPLACE INTO drop_defs VALUES (76, 82, 'CHEST', 150);
+INSERT OR REPLACE INTO drop_defs VALUES (83, 88, 'RELIC', 0);
+INSERT OR REPLACE INTO drop_defs VALUES (89, 93, 'MILITIA', 0);
+INSERT OR REPLACE INTO drop_defs VALUES (94, 97, 'BOLT', 40);
+INSERT OR REPLACE INTO drop_defs VALUES (98, 100, 'CRATE', 0);
 
 INSERT OR IGNORE INTO game_settings VALUES ('castle_hp', '3000');
 INSERT OR IGNORE INTO game_settings VALUES ('start_gold', '0');
@@ -82,6 +88,8 @@ INSERT OR IGNORE INTO game_settings VALUES ('tower_kill_drop_chance', '60');
 INSERT OR IGNORE INTO game_settings VALUES ('tower_kill_drop_percent', '50');
 INSERT OR IGNORE INTO game_settings VALUES ('slow_duration_ms', '3000');
 INSERT OR IGNORE INTO game_settings VALUES ('slow_percent', '50');
+INSERT OR REPLACE INTO game_settings VALUES ('stun_duration_ms', '1000');
+INSERT OR REPLACE INTO game_settings VALUES ('stun_immunity_ms', '4000');
 INSERT OR IGNORE INTO game_settings VALUES ('poison_duration_ms', '4000');
 INSERT OR IGNORE INTO game_settings VALUES ('poison_damage_per_second', '6');
 INSERT OR IGNORE INTO game_settings VALUES ('item_lifetime_ms', '10000');

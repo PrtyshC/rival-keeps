@@ -51,6 +51,9 @@ final class Combat {
                 continue;
             }
             troop.tickAttackCooldown(dt);
+            if (troop.hasEffect(StatusEffectType.STUN)) {
+                continue;
+            }
             Entity target = Targeting.troopTarget(s, troop);
             if (target != null) {
                 if (troop.readyToAttack()) {
@@ -107,8 +110,14 @@ final class Combat {
 
     private static void applyTowerEffect(MatchState s, TowerEffect effect, Troop target, Side source) {
         switch (effect) {
-            case SLOW -> target.applyEffect(StatusEffectType.SLOW, source,
-                    (long) s.config().setting("slow_duration_ms"));
+            // Bolas cannot slow a flyer, so a Griffin is stunned instead.
+            case SLOW -> {
+                if (target.movement() == MovementType.AIR) {
+                    target.applyEffect(StatusEffectType.STUN, source, (long) s.config().setting("stun_duration_ms"));
+                } else {
+                    target.applyEffect(StatusEffectType.SLOW, source, (long) s.config().setting("slow_duration_ms"));
+                }
+            }
             case POISON -> target.applyEffect(StatusEffectType.POISON, source,
                     (long) s.config().setting("poison_duration_ms"));
             default -> {
@@ -158,6 +167,7 @@ final class Combat {
     }
 
     private static void tickEffects(MatchState s, Troop troop, long dt) {
+        troop.tickStunImmunity(dt);
         int poisonPerSecond = (int) s.config().setting("poison_damage_per_second");
         Iterator<Map.Entry<StatusEffectType, StatusEffect>> it = troop.effects().entrySet().iterator();
         while (it.hasNext()) {
@@ -170,6 +180,9 @@ final class Combat {
                 }
             }
             if (effect.expired()) {
+                if (entry.getKey() == StatusEffectType.STUN) {
+                    troop.grantStunImmunity((long) s.config().setting("stun_immunity_ms"));
+                }
                 it.remove();
             }
             if (troop.isDead()) {

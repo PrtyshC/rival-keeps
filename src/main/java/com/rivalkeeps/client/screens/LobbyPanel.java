@@ -15,6 +15,7 @@ import com.rivalkeeps.client.audio.Sound;
 import com.rivalkeeps.client.render.Theme;
 import com.rivalkeeps.client.ui.MenuBackdrop;
 import com.rivalkeeps.client.ui.Ui;
+import com.rivalkeeps.client.ui.VolumeRows;
 import com.rivalkeeps.shared.Message;
 import com.rivalkeeps.shared.MessageType;
 
@@ -72,6 +73,8 @@ public final class LobbyPanel extends MenuBackdrop {
         JPanel top = Ui.panel(new FlowLayout(FlowLayout.LEFT, 12, 0));
         top.add(who);
         top.add(Ui.button("Log out", () -> send.accept(Message.of(MessageType.LOGOUT))));
+        top.add(Ui.button("Sound", () -> VolumeRows.showDialog(this)));
+        top.add(Ui.button("Glossary", () -> GlossaryDialog.show(this, false)));
 
         JPanel tabRow = Ui.panel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         tabRow.add(Ui.button(PLAY, () -> showTab(PLAY)));

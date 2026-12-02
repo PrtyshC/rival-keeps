@@ -2,10 +2,12 @@ package com.rivalkeeps.client.screens;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -22,7 +24,7 @@ import com.rivalkeeps.shared.UpgradeType;
 /**
  * Draws the shop: the gold purse, the four tabs, and one tile per item with its picture, price, hotkey,
  * level or cooldown. A tile you cannot use is dark, so what you can buy right now stands out without
- * reading a number. The line at the bottom explains the item under the mouse. ShopBar holds the rules and
+ * reading a number. A wrapped panel above the shop explains the item under the mouse. ShopBar holds the rules and
  * this class only reads them. Swing thread only.
  */
 final class ShopPainter {
@@ -52,9 +54,38 @@ final class ShopPainter {
         for (int i = 0; i < items.size(); i++) {
             drawItem(g, ShopBar.itemBounds(i), items.get(i), i == shop.hovered(), nowMs);
         }
-        String help = shop.hovered() >= 0 && shop.hovered() < items.size() ? describe(items.get(shop.hovered()))
-                : hint();
-        Theme.text(g, fit(g, help, box.width - 60), box.x + 30, box.y + 228, Theme.font(13), Theme.TEXT);
+        if (shop.hovered() >= 0 && shop.hovered() < items.size()) {
+            drawTooltip(g, describe(items.get(shop.hovered())), box);
+        } else {
+            Theme.text(g, fit(g, hint(), box.width - 60), box.x + 30, box.y + 228, Theme.font(13), Theme.TEXT);
+        }
+    }
+
+    /** A big wrapped panel above the shop, so a description is readable and never cut with "...". */
+    private void drawTooltip(Graphics2D g, String text, Rectangle box) {
+        Font font = Theme.font(16);
+        List<String> lines = wrap(g.getFontMetrics(font), text, box.width - 40);
+        int h = lines.size() * 22 + 20;
+        int y = box.y - h - 6;
+        Theme.panel(g, Theme.Panel.PAPER, box.x + 6, y, box.width - 12, h, 0.4);
+        for (int i = 0; i < lines.size(); i++) {
+            Theme.text(g, lines.get(i), box.x + 22, y + 28 + i * 22, font, Theme.INK);
+        }
+    }
+
+    /** Breaks text at spaces so no line is wider than width. A single longer word gets its own line. */
+    static List<String> wrap(FontMetrics fm, String text, int width) {
+        List<String> lines = new ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (String word : text.split(" ")) {
+            if (line.length() > 0 && fm.stringWidth(line + " " + word) > width) {
+                lines.add(line.toString());
+                line.setLength(0);
+            }
+            line.append(line.length() > 0 ? " " : "").append(word);
+        }
+        lines.add(line.toString());
+        return lines;
     }
 
     /** The gold counter rolls toward the real amount, so income and spending are seen, not just read. */
@@ -156,7 +187,7 @@ final class ShopPainter {
             case TOWERS -> shop.selectedTower() == null ? "Click a tower, then an empty slot on your side."
                     : "Now click a glowing slot. Click the tower again to cancel. Click a built tower to sell it.";
             case UPGRADES -> "Upgrades last the whole match. Your rival can see which ones you have.";
-            case POWERS -> "Press Z X C V B, or click. The Meteor (M) asks first.";
+            case POWERS -> "Click or press M. The Meteor asks first. Other powers pop up on your lane.";
         };
     }
 

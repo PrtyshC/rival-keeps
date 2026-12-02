@@ -87,7 +87,6 @@ final class TutorialTestSupport {
             case "buy-troop" -> send(session, MessageType.BUY_TROOP, "MILITIA");
             case "build-tower" -> send(session, MessageType.BUILD_TOWER, "0", "ARROW_TOWER");
             case "buy-upgrade" -> send(session, MessageType.BUY_UPGRADE, "MASONRY");
-            case "use-power" -> send(session, MessageType.USE_POWER, "STREAK_SHIELD");
             default -> { }
         }
     }

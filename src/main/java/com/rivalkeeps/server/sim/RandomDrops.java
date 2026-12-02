@@ -30,7 +30,7 @@ final class RandomDrops {
         throw new IllegalStateException("drop table does not cover roll " + roll);
     }
 
-    /** Applies a drop. Chests, relics and crates wait on the lane to be clicked, so they become items. */
+    /** Applies a drop. Chests, relics, crates and powers wait on the lane to be clicked, so they become items. */
     static void apply(MatchState s, Side side, DropEntry drop) {
         switch (drop.kind()) {
             case NOTHING -> {
@@ -46,7 +46,7 @@ final class RandomDrops {
                 }
             }
             case BOLT -> lightning(s, side, drop.amount());
-            case CHEST, RELIC, CRATE -> s.items().spawn(s, side, drop.kind());
+            case CHEST, RELIC, CRATE, POWER_RALLY, POWER_VOLLEY, POWER_REPAIR, POWER_TAR, POWER_STREAK_SHIELD -> s.items().spawn(s, side, drop.kind());
         }
     }
 

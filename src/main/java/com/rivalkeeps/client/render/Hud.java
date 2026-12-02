@@ -57,19 +57,33 @@ public final class Hud {
             g.setColor(Theme.of(side));
             g.fillOval(portraitX, 8, PORTRAIT, PORTRAIT);
         }
-        String name = side == mySide ? "You" : opponent;
+        // The name plates take their lord's colour, and your own carries a YOU tag, so left/right is never a guess.
+        String name = side == mySide ? "YOU" : opponent;
+        Color tint = Theme.of(side);
         String gate = "Gate " + (side == Side.A ? s.queueA() : s.queueB());
         if (side == Side.A) {
-            Theme.text(g, name, barX, 24, Theme.font(18), Theme.TEXT);
+            Theme.text(g, name, barX, 24, Theme.font(18), tint);
             Theme.rightAligned(g, gate, barX + BAR_W, 24, Theme.font(13), Theme.TEXT_DIM);
         } else {
-            Theme.rightAligned(g, name, barX + BAR_W, 24, Theme.font(18), Theme.TEXT);
+            Theme.rightAligned(g, name, barX + BAR_W, 24, Theme.font(18), tint);
             Theme.text(g, gate, barX, 24, Theme.font(13), Theme.TEXT_DIM);
         }
         double health = maxHp <= 0 ? 0 : hp / (double) maxHp;
         Theme.bar(g, barX, 31, BAR_W, BAR_H, health, health < 0.3 ? Theme.DANGER : Theme.of(side));
         Theme.centered(g, hp + " / " + maxHp, barX + BAR_W / 2, 46, Theme.font(14), Theme.TEXT);
         drawUpgrades(g, side == Side.A ? s.upgradesA() : s.upgradesB(), barX, side == Side.B);
+    }
+
+    /** The line shown for the first seconds of a match: which side you are. */
+    public static String sideText(Side mySide) {
+        return mySide == Side.A ? "You are BLUE (left)" : "You are RED (right)";
+    }
+
+    public void drawSideBanner(Graphics2D g, Side mySide) {
+        Rectangle battle = ScreenLayout.BATTLE;
+        int cx = battle.x + battle.width / 2;
+        Theme.ribbon(g, mySide == Side.A ? Theme.Ribbon.BLUE : Theme.Ribbon.RED, cx - 220, battle.y + 20, 440, 70);
+        Theme.centered(g, sideText(mySide), cx, battle.y + 62, Theme.font(30), Theme.TEXT);
     }
 
     /** One small icon per upgrade bought, with its level. Both players' upgrades are public (spec 3.10). */

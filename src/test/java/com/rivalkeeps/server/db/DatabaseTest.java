@@ -28,7 +28,7 @@ class DatabaseTest {
             assertEquals(8, count(c, "tower_defs"));
             assertEquals(7, count(c, "upgrade_defs"));
             assertEquals(6, count(c, "power_defs"));
-            assertEquals(8, count(c, "drop_defs"));
+            assertEquals(13, count(c, "drop_defs"));
             assertEquals(1, count(c, "users WHERE is_bot = 1"));
         }
     }
@@ -50,7 +50,7 @@ class DatabaseTest {
             }
             Database.initialize(c);
             assertEquals(1, count(c, "game_settings WHERE key = 'sequence_min_ms'"));
-            assertEquals(8, count(c, "drop_defs"));
+            assertEquals(13, count(c, "drop_defs"));
             assertEquals(8, count(c, "troop_defs"));
         }
     }
