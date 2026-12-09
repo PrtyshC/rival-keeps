@@ -1,0 +1,28 @@
+/* The architecture diagram (inline SVG in index.html). */
+.diagram svg { display: block; width: 100%; height: auto; }
+.zone { fill: #0e1320d9; stroke-width: 3; }
+.zone.blue { stroke: var(--blue); } .zone.red { stroke: var(--red); }
+.diagram text { fill: var(--ink); text-anchor: middle; font-family: system-ui, "Segoe UI", sans-serif; }
+.diagram text.z { text-anchor: start; font: 600 30px var(--pixel); }
+.diagram text.t { font-size: 25px; font-weight: 700; }
+.diagram text.s { font-size: 19px; fill: var(--muted); }
+.node rect { fill: var(--surface); stroke: var(--line); stroke-width: 3; }
+.node { cursor: help; outline: 0; }
+.node:hover rect, .node:focus rect { stroke: var(--ink); fill: #1d2437; }
+.node.locked rect { stroke: var(--gold); }
+.node.gold rect { stroke: #8a6f2f; }
+.wire { stroke: var(--muted); stroke-width: 4; fill: none; stroke-dasharray: 10 8; }
+.wire.gold { stroke: var(--gold); }
+#route { fill: none; stroke: none; }
+.packet { pointer-events: none; }
+#pkt rect { fill: var(--gold); }
+#pkt text { fill: #17120a; font: 700 20px var(--mono); }
+.info { margin: .8em 0 0; min-height: 3.2em; background: var(--surface); border-left: 0; border-radius: 6px; padding: .5em .9em; font-size: .9em; }
+.info b { color: var(--gold); margin-right: .6em; }
+.info code { color: var(--blue); margin-right: .6em; }
+.deck .diagram svg { height: 590px; }
+@media (max-width: 760px) {
+  html:not(.deck) .diagram { overflow-x: auto; }
+  html:not(.deck) .diagram svg { width: 900px; max-width: none; }
+  html:not(.deck) .info { position: sticky; left: 0; }
+}

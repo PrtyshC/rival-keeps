@@ -1,310 +1,700 @@
 <!doctype html>
-<html lang="en" data-type="software" data-radius="soft" data-buttons="solid" data-motion>
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rival Keeps: a castle siege game for two players</title>
 <meta name="description" content="Type arrow keys to earn gold, build an army and a tower line, and destroy the rival lord's castle. Free download for Windows and Mac.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Rival Keeps: a castle siege game for two players">
-<meta property="og:description" content="Earn gold by typing arrow sequences, then spend it on troops, towers, upgrades and powers.">
+<meta property="og:description" content="Earn gold by typing arrow sequences, then spend it on troops, towers and upgrades.">
 <meta property="og:image" content="share.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#0a0d14">
-<meta name="site-kind" content="gaming">
-<meta name="page-type" content="software">
-<link rel="stylesheet" href="assets/system.css">
-<link rel="stylesheet" href="assets/motion/motion.css">
-<link rel="stylesheet" href="assets/layout/layout.css">
-<style>
-/* The game's own font (OFL, shipped in fonts/) for headings; body text uses the system font so nothing is fetched. */
-@font-face { font-family: "Pixelify Sans"; src: url("fonts/PixelifySans.ttf") format("truetype"); font-weight: 400 700; font-display: swap; }
-:root {
-  --p-bg: #0a0d14; --p-surface: #131824; --p-ink: #e9edf3; --p-muted: #8891a1;
-  --p-accent: #5ab9fc; --p-accent-ink: #0a0d14; --p-action: #5ab9fc; --p-action-ink: #0a0d14;
-  --p-inv-bg: #e9edf3; --p-inv-surface: #d7dbe1; --p-inv-ink: #0a0d14; --p-inv-muted: #54575f;
-  --p-inv-accent: #0a0d14; --p-inv-accent-ink: #e9edf3; --p-inv-action: #0a0d14; --p-inv-action-ink: #e9edf3;
-  --font-display: "Pixelify Sans", system-ui, sans-serif;
-  --font-text: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  --display-weight: 500; --display-tracking: 0; --display-tracking-xl: 0; --ly-scale: 0.96;
-}
-/* Pixel art is drawn at 1280x720 and scaled, so it must never be smoothed. */
-.px, .frame__img.px { image-rendering: pixelated; }
-.r169 { --ratio: 56.25%; } .r-w { --ratio: 39.0625%; }
-.shots { display: grid; gap: var(--s-5); }
-.shots .frame { margin: 0; }
-.steps { list-style: none; margin: 0; padding: 0; counter-reset: st; display: grid; gap: var(--s-6); }
-.steps li { counter-increment: st; display: grid; gap: var(--s-2); padding-top: var(--s-4); border-top: 1px solid var(--line); }
-.steps h3 { font-family: var(--font-display); font-weight: var(--display-weight); font-size: var(--t-h3); }
-.steps h3::before { content: counter(st) ". "; color: var(--action); }
-.steps p { max-width: 52ch; }
-.stats { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-6); margin: var(--s-7) 0 0; padding: 0; list-style: none; }
-.stats li { border-top: 1px solid var(--line); padding-top: var(--s-4); display: grid; gap: var(--s-2); align-content: start; }
-.stats .t-stat { font-family: var(--font-display); }
-.modes { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-6); }
-.modes li { border-top: 1px solid var(--line); padding-top: var(--s-4); display: grid; gap: var(--s-2); }
-.modes h3 { font-family: var(--font-display); font-weight: var(--display-weight); font-size: var(--t-h3); }
-.keys { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; }
-.keys > div { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: var(--s-4); padding: var(--s-3) 0; border-top: 1px solid var(--line); }
-.keys dt { font-family: var(--font-mono); font-size: var(--t-small); color: var(--ink); }
-.keys dd { margin: 0; }
-.dl-grid { display: grid; gap: var(--s-4); grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: var(--s-4); }
-.dl { display: grid; gap: var(--s-3); align-content: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s-4) var(--s-5); }
-.dl h3 { font-family: var(--font-display); font-weight: var(--display-weight); font-size: var(--t-h3); }
-.dl .tag { font-size: var(--t-label); font-weight: 500; color: var(--ink); border: 1px solid var(--line-strong); border-radius: var(--r-sm); padding: 2px var(--s-2); justify-self: start; }
-.dl .btn { justify-self: stretch; }
-.notice { border-top: 1px solid var(--line-strong); padding-top: var(--s-3); margin-top: var(--s-3); display: grid; gap: var(--s-2); max-width: 78ch; }
-.after { display: grid; gap: var(--s-5); }
-.after .stack { display: grid; gap: var(--s-3); align-content: start; }
-.after ol { margin: 0; padding-left: 1.2em; display: grid; gap: var(--s-2); }
-.legal-note { font-size: var(--t-small); max-width: 78ch; }
-@media (max-width: 639px) { .dl-grid { grid-template-columns: minmax(0, 1fr); } .dl .btn { height: auto; min-height: 44px; padding-block: var(--s-2); text-align: center; } }
-@media (max-width: 359px) { .nav .nav__bar { gap: 0; } .nav .nav__logo { font-size: 16px; gap: var(--s-1); } .nav .nav__logo .mark { display: none; } .nav:not(.is-open) .nav__actions { display: none; } .nav:not(.is-open) .nav__toggle { grid-column: 3; justify-self: end; } }
-@media (max-width: 639px) { .keys > div { grid-template-columns: 1fr; gap: var(--s-1); } }
-
-/* ---- review fixes: content-height sections, readable muted text, small-screen safety ---- */
-:root { --p-muted: #a9b1c0; --p-inv-muted: #474a52; }
-main > section.section, footer.closing { height: auto !important; min-height: 0 !important; display: block !important; padding: 88px 0 !important; }
-main > section.section > .wrap, footer.closing > .wrap { height: auto !important; display: block !important; }
-main > section.section .group { display: block; }
-.group > .dl-grid, .group > .notice { margin-top: var(--s-5); }
-.after { margin-top: var(--s-7); }
-footer.closing .closing__cta { margin-bottom: var(--s-8); }
-/* Hero: words above the whole battle render, never over it. */
-main > .hero.hero--photo { background: var(--bg) !important; height: auto !important; min-height: 0 !important; display: flex !important; flex-direction: column; padding: calc(var(--nav) + var(--s-7)) 0 var(--s-8) !important; }
-.hero--photo > .wrap { order: 1; height: auto !important; display: block !important; }
-.hero--photo > .wrap > .hero-text { height: auto !important; }
-.hero--photo .hero__text { width: 100% !important; max-width: 62ch; }
-.hero--photo > .hero__bg { order: 2; position: static !important; display: block; width: calc(100% - 2 * var(--gutter)) !important; max-width: 1200px; height: auto !important; aspect-ratio: 16 / 9; margin: var(--s-7) auto 0; border-radius: var(--r-lg); }
-.hero--photo h1 { max-width: 20ch; }
-/* Hero diorama: pre-rendered 256x160 pixel art shown at an exact 2x, beside the words on desktop. */
-.hero--photo > .wrap > .hero-text { display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: space-between !important; gap: var(--s-7); }
-.siege { flex: none; line-height: 0; }
-.siege img { display: block; width: 512px; height: 320px; image-rendering: pixelated; }
-@media (max-width: 1099px) { .siege img { width: 384px; height: 240px; } }
-@media (max-width: 768px) { .hero--photo > .wrap > .hero-text { flex-direction: column !important; align-items: flex-start !important; gap: var(--s-5); } .siege img { width: 256px; height: 160px; } }
-/* No dark canvas below the footer: the root takes the footer colour, the body keeps the dark page ground. */
-html { background: var(--ground-bg); }
-body { background: var(--p-bg); }
-/* Notice box above the download cards. */
-.notice { border: 2px solid var(--line-strong); border-radius: var(--r-lg); padding: var(--s-4) var(--s-5); background: var(--surface); max-width: none; font-size: var(--t-body, 1rem); }
-.notice p { font-size: 1rem; margin: 0; }
-.mac-steps { list-style: decimal; padding-left: 1.6em; }
-.mac-steps li { padding-left: .3em; }
-.mac-steps li::marker { font-weight: 700; color: var(--action); }
-.legal-note { font-size: 1rem; }
-footer.closing :is(h2, h3, p, span, summary, li, a:not(.btn), .nav__logo) { color: var(--ground-ink); }
-.nav__link, .nav__toggle { min-height: 44px; min-width: 44px; }
-.nav .btn, .btn { min-height: 44px; }
-.footer a, .footer summary { min-height: 44px; display: inline-flex; align-items: center; }
-html, body { overflow-x: clip; }
-img, svg { max-width: 100%; }
-.keys dt { overflow-wrap: anywhere; }
-@media (max-width: 639px) {
-  main > section.section, footer.closing { padding: 52px 0 !important; }
-  main > .hero.hero--photo { padding: calc(var(--nav) + var(--s-6)) 0 var(--s-7) !important; }
-}
-</style>
-<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
-<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
-<link rel="modulepreload" href="assets/moments/moments.js">
-<link rel="modulepreload" href="assets/moments/lib.js">
-<link rel="modulepreload" href="assets/moments/counter-rolls/moment.js">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="diagram.css">
 </head>
 <body>
-<!-- type: software (gaming). deal: hero photo (the game's own render, 1280x720), nav centre, close type, footer statement, rhythm space, buttons solid, mark arc, palette blue-black-cornflower (near-black ground suits a night siege; type: the game's own Pixelify Sans instead of the dealt Google Font, since nothing may load from outside).
-     moments: counter-rolls in #meteor. -->
-<header class="nav nav--centre">
-  <div class="wrap nav__bar">
-    <a class="skip-link" href="#top">Skip to content</a>
-    <a class="nav__logo" href="#top"><span class="mark" data-mark="arc" aria-hidden="true"></span>Rival Keeps</a>
-    <nav class="nav__links" aria-label="Main">
-      <div class="nav__item"><a class="nav__link" href="#how">How it plays</a></div>
-      <div class="nav__item"><a class="nav__link" href="#modes">Modes</a></div>
-      <div class="nav__item"><a class="nav__link" href="#controls">Controls</a></div>
-    </nav>
-    <div class="nav__actions"><a class="btn btn--primary" href="#download">Download</a></div>
-    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
-      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-    </button>
-  </div>
+<canvas id="world" aria-hidden="true"></canvas>
+
+<header class="nav">
+  <a class="skip" href="#game">Skip to content</a>
+  <a class="logo" href="#title">Rival Keeps</a>
+  <nav aria-label="Main">
+    <a href="#game">Game</a><a href="#architecture">Architecture</a><a href="#download">Download</a>
+  </nav>
+  <button type="button" class="btn small" data-present>Present</button>
 </header>
 
-<main id="top">
-  <section class="hero hero--photo" data-enter data-calm="left" aria-labelledby="hero-h">
-    <img class="hero__bg px" src="img/battle.png" alt="A battle in Rival Keeps: a blue castle on the left, a red castle on the right, troops and towers between them, the arrow minigame and the shop below" style="--ly-pos: 60% 50%; --ly-pos-phone: 62% 50%" width="1280" height="720" fetchpriority="high">
-    <div class="wrap"><div class="hero-text">
-      <div class="hero__text">
-        <h1 id="hero-h">Rival Keeps, a castle siege game</h1>
-        <p class="hero__lead">Two lords, two castles, one battlefield. Type arrow-key sequences to earn gold, spend it on troops and towers, and destroy the other castle first. Each castle has 3,000 hit points.</p>
-        <p class="hero__lead">New players can start with the built-in Tutorial from the home screen.</p>
-        <div class="btn-row">
-          <a class="btn btn--primary" href="#download">Download<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
-          <a class="btn btn--secondary" href="#how">See how it plays</a>
-        </div>
-      </div>
-      <picture class="siege"><source srcset="img/siege.png" media="(prefers-reduced-motion: reduce)"><img class="px" src="img/siege.gif" alt="" width="512" height="320"></picture>
-    </div></div>
-  </section>
+<main id="deck">
 
-  <section class="section" id="how" aria-labelledby="how-h">
-    <div class="wrap">
-      <div class="section-head"><h2 id="how-h">Type for gold. <span class="muted">Spend it on a siege.</span></h2></div>
-      <div class="grid grid--top">
-        <ol class="steps span-5">
-          <li><h3>Type arrows for gold</h3><p>A row of arrows appears. Press the arrow keys in that order, fast and without a mistake. A finished row pays gold. A streak makes rows longer, from 3 up to 8 arrows, and pays up to 3 times as much. One wrong key breaks the streak.</p></li>
-          <li><h3>Spend gold in the shop</h3><p>Buy troops, build towers, buy upgrades or call a power. Troops leave your gate one at a time and march on the enemy castle.</p></li>
-          <li><h3>Break the other castle</h3><p>The first lord to destroy the other castle wins. From 6:00 on, all gold is doubled, so every match ends.</p></li>
-        </ol>
-        <div class="shots span-7">
-          <figure class="frame frame--photo r-w"><img class="frame__img px" src="img/arrows.png" alt="The arrow minigame: seven arrow keys to type, a streak counter and a timer bar" width="640" height="250" loading="lazy"></figure>
-          <figure class="frame frame--photo r-w"><img class="frame__img px" src="img/shop.png" alt="The shop with tabs for troops, towers, upgrades and powers, and eight troop cards with prices" width="640" height="250" loading="lazy"></figure>
-        </div>
+<!-- 1. Title -->
+<section class="slide hero" id="title" data-time="0:00" data-steps="1" aria-labelledby="title-h">
+  <div class="scene">
+    <div class="pano">
+      <canvas id="far" aria-hidden="true"></canvas><canvas id="mid" aria-hidden="true"></canvas><canvas id="near" aria-hidden="true"></canvas>
+    </div>
+    <div class="faceoff" aria-hidden="true">
+      <div class="shake">
+        <div class="half l"><canvas id="fl"></canvas></div>
+        <div class="half r"><canvas id="fr"></canvas></div>
+        <svg class="seam" viewBox="0 0 1920 1080" preserveAspectRatio="none"><polyline points="1056,-10 984,270 1032,276 912,636 954,642 864,1090"/></svg>
+        <p class="n1">Rival</p><p class="n2">Keeps</p>
       </div>
     </div>
-  </section>
-
-  <section class="section" id="meteor" aria-labelledby="meteor-h">
-    <div class="wrap">
-      <div class="section-head"><h2 id="meteor-h">One meteor can end a match. <span class="muted">It costs 10,000 gold.</span></h2></div>
-      <div class="grid grid--top">
-        <div class="span-5">
-          <p class="t-lead">Press M, confirm, and a meteor falls on the enemy castle and destroys it. You can use it once per match, and a warning banner counts down while it falls.</p>
-          <ul class="stats" data-moment="counter-rolls">
-            <li><p class="t-stat">3,000</p><p class="t-small muted">hit points in each castle</p></li>
-            <li><p class="t-stat">8</p><p class="t-small muted">troop types, from the Peasant Militia to the Sapper</p></li>
-            <li><p class="t-stat">7</p><p class="t-small muted">upgrades, from Farms to Castle Walls</p></li>
-            <li><p class="t-stat">10,000</p><p class="t-small muted">gold for the Meteor</p></li>
-          </ul>
-        </div>
-        <figure class="frame frame--photo r169 span-7 start-6"><img class="frame__img px" src="img/meteor.png" alt="A meteor with a fiery tail falling toward the red castle while the match continues and a Meteor banner counts down" width="1280" height="720" loading="lazy"></figure>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="modes" aria-labelledby="modes-h">
-    <div class="wrap">
-      <div class="section-head"><h2 id="modes-h">Four ways to play. <span class="muted">Register once, then pick one.</span></h2></div>
-      <div class="grid grid--top">
-        <ul class="modes span-5">
-          <li><h3>Tutorial</h3><p>New players can start with the built-in Tutorial from the home screen. It teaches the arrows, troops and towers in ten short steps. The Advanced tutorial covers everything else.</p></li>
-          <li><h3>Random match</h3><p>Wait in the queue and the game pairs you with another player of a similar rating. The longer you wait, the wider the range.</p></li>
-          <li><h3>Challenge a friend</h3><p>Add friends and challenge them, or challenge any online player by user name.</p></li>
-          <li><h3>Play vs AI</h3><p>Play the computer lord, Lord Varek, at Easy, Medium, Hard or Very hard. Each level up is about 10% stronger. Easy is for learning the game.</p></li>
-        </ul>
-        <figure class="frame frame--photo r169 span-7"><img class="frame__img px" src="img/lobby.png" alt="The lobby: a friends list, Tutorial and Advanced tutorial buttons, a Random match button, a Play vs AI button with a level menu set to Easy, and a challenge by name box" width="1280" height="720" loading="lazy"></figure>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" style="--hm: 2" id="controls" aria-labelledby="controls-h">
-    <div class="wrap">
-      <div class="section-head"><h2 id="controls-h">Controls and powers. <span class="muted">Keys for speed, mouse for building.</span></h2></div>
-      <div class="grid grid--top">
-        <dl class="keys span-6">
-          <div><dt>Arrow keys</dt><dd>Type the sequence shown to earn gold</dd></div>
-          <div><dt>1 to 8</dt><dd>Buy a troop</dd></div>
-          <div><dt>Z, X, C, V, B</dt><dd>Call a power, in the order listed here</dd></div>
-          <div><dt>M</dt><dd>Meteor (it asks first)</dd></div>
-          <div><dt>Mouse</dt><dd>Shop tabs and buttons. Click a tower, then a glowing slot, to build. Click your own building to sell it</dd></div>
-          <div><dt>Glowing item</dt><dd>Click it on your half of the field to claim a chest, relic or crate</dd></div>
-          <div><dt>Esc</dt><dd>Menu with sound and music volume, and surrender</dd></div>
-          <div><dt>Enter</dt><dd>Yes in a confirmation box</dd></div>
-        </dl>
-        <dl class="keys span-6">
-          <div><dt>Z, Rally Horn</dt><dd>200 gold. For 10 seconds, your troops get 30% more speed and damage</dd></div>
-          <div><dt>X, Arrow Volley</dt><dd>250 gold. 70 damage to every enemy troop on your half</dd></div>
-          <div><dt>C, Repair Crews</dt><dd>300 gold. Heals your towers and walls by 40% of their health</dd></div>
-          <div><dt>V, Tar Pit</dt><dd>200 gold. For 8 seconds, enemy troops on your half move 50% slower</dd></div>
-          <div><dt>B, Streak Shield</dt><dd>300 gold. For 30 seconds, a wrong key does not break your streak</dd></div>
-        </dl>
-      </div>
-    </div>
-  </section>
-
-  <section class="section g2" id="download" aria-labelledby="download-h">
-    <div class="wrap">
-      <div class="group"><div class="section-head"><h2 id="download-h">Download Rival Keeps.</h2>
-        <p>Nothing to install: Java is included.</p></div>
-      <div class="notice" role="note"><p><b>Rival Keeps is a personal project made to fulfill course requirements. It is not meant for distribution.</b></p><p><b>Use a throwaway password.</b> Passwords are sent unencrypted.</p></div>
-      <div class="dl-grid">
-        <article class="dl">
-          <h3>Windows</h3>
-          <p class="t-small muted">About 85 MB, a zip file</p>
-          <a class="btn btn--primary" href="downloads/RivalKeeps-Windows.zip">Download for Windows</a>
-          <p>Right-click the zip and choose Extract All. Open the folder and double-click <b>RivalKeeps.exe</b>.</p>
-          <p>If SmartScreen warns you, click <b>More info</b>, then <b>Run anyway</b>.</p>
-        </article>
-        <article class="dl">
-          <h3>Mac, Apple Silicon</h3>
-          <p class="t-small muted">About 81 MB, for M-series Macs</p>
-          <span class="tag">Untested: not yet tried on a Mac</span>
-          <a class="btn btn--secondary" href="downloads/RivalKeeps-Mac-AppleSilicon.tar.gz">Download for Apple Silicon</a>
-        </article>
-        <article class="dl">
-          <h3>Mac, Intel</h3>
-          <p class="t-small muted">About 75 MB, for Macs with an Intel chip</p>
-          <span class="tag">Untested: not yet tried on a Mac</span>
-          <a class="btn btn--secondary" href="downloads/RivalKeeps-Mac-Intel.tar.gz">Download for Intel</a>
-        </article>
-      </div>
-      </div>
-      <div class="after">
-        <div class="stack">
-          <h3 class="t-card">Opening a Mac build</h3>
-          <ol class="mac-steps">
-            <li>Double-click the downloaded file to unpack it.</li>
-            <li>Open Terminal.</li>
-            <li>Type <code>sh </code> with a space after it.</li>
-            <li>Drag the <b>play.sh</b> file into the Terminal window.</li>
-            <li>Press Return.</li>
-          </ol>
-          <p class="t-small muted"><b>Which chip do I have?</b> Apple menu, About This Mac: "Chip: Apple M1" (or M2, M3...) means Apple Silicon; "Processor: Intel" means Intel.</p>
-          <p class="t-small muted"><b>"Damaged" or "cannot be opened"?</b> Type <code>xattr -dr com.apple.quarantine </code> in Terminal, drag the RivalKeeps folder into the window, press Return, then run play.sh again.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-</main>
-
-<footer class="footer closing footer--statement" id="contact" aria-labelledby="close-h">
-  <div class="wrap">
-    <div class="closing__cta close--type">
-      <div class="section-head">
-        <h2 id="close-h">Build a keep. Break theirs.</h2>
-        <p>Two lords, one battlefield, 3,000 hit points each.</p>
-      </div>
-      <a class="btn btn--primary btn--xl" href="#download">Download Rival Keeps<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
-    </div>
-    <div class="closing__links">
-      <div class="grid">
-        <div class="span-6 stack-4">
-          <a class="nav__logo" href="#top"><span class="mark" data-mark="arc" aria-hidden="true"></span>Rival Keeps</a>
-          <p class="footer__lede">A real-time, two-player castle siege game written in Java.</p>
-        </div>
-        <div class="span-6 footer__col"><h3>Game</h3><ul><li><a href="#how">How it plays</a></li><li><a href="#modes">Modes</a></li><li><a href="#controls">Controls</a></li></ul></div>
-      </div>
-      <div class="footer__legal">
-        <span>&copy; 2026 Rival Keeps</span>
-        <p class="legal-note">Rival Keeps is a personal project made to fulfill course requirements. It is not meant for distribution.</p>
-        <details class="credits">
-          <summary>Art by Pixel Frog, sound and music by others, type by Pixelify Sans</summary>
-          <ul>
-            <li>Art: Tiny Swords by Pixel Frog (pixelfrog-assets.itch.io/tiny-swords).</li>
-            <li>Font: Pixelify Sans by Stefie Justprince, SIL Open Font License 1.1 (fonts/PixelifySans-OFL.txt).</li>
-            <li>Music: RandomMind and cynicmusic, CC0, from OpenGameArt.</li>
-            <li>Sound effects: Kenney and artisticdude, CC0. Other sounds are original, made from sine waves and filtered noise.</li>
-          </ul>
-        </details>
-      </div>
+    <div class="title-words">
+      <h1 id="title-h">Rival Keeps</h1>
+      <p class="tag-line">Build a keep. Break theirs.</p>
+      <p class="sub">A real-time, two-player castle siege game written in Java 21. CS6103 final project.</p>
+      <div class="row"><a class="btn gold" href="#download">Download</a><button type="button" class="btn" data-present>Present</button></div>
     </div>
   </div>
-</footer>
+  <details class="deep" id="deep-title">
+    <summary>Deep dive: credits and licences</summary>
+    <div class="deep-body">
+      <h3>Overview</h3>
+      <p>Two players each hold a castle at opposite ends of one battlefield. Players earn gold by typing arrow sequences. The server holds the match state and both clients render it.</p>
+      <p><b>Rival Keeps is a personal project made to fulfill course requirements. It is not meant for distribution.</b></p>
+      <h3>Art, font, music and sound</h3>
+      <table><tr><th>What</th><th>Who</th><th>Licence</th></tr>
+        <tr><td>Art</td><td>Tiny Swords by Pixel Frog (pixelfrog-assets.itch.io/tiny-swords)</td><td>Free to use and modify, no redistribution</td></tr>
+        <tr><td>Font</td><td>Pixelify Sans by Stefie Justprince</td><td>SIL Open Font License 1.1 (<a href="fonts/PixelifySans-OFL.txt">licence text</a>)</td></tr>
+        <tr><td>Music</td><td>RandomMind and cynicmusic, from OpenGameArt</td><td>CC0</td></tr>
+        <tr><td>Sound effects</td><td>Kenney and artisticdude</td><td>CC0</td></tr>
+        <tr><td>Other sounds</td><td>Original, made from sine waves and filtered noise</td><td>Made for this project</td></tr>
+      </table>
+      <p>The Griffin's wings, the Tar Pit icon and the arrow shapes on the minigame keys are drawn in code. The scenery on this page is composed in your browser from the same art.</p>
+    </div>
+  </details>
+</section>
 
-<script type="module" src="assets/system.js"></script>
-<script type="module" src="assets/motion/motion.js"></script>
-<script type="module" src="assets/layout/layout.js"></script>
+<!-- 2. The game -->
+<section class="slide" id="game" data-time="0:15" data-steps="2" aria-labelledby="game-h">
+  <header class="head"><h2 id="game-h">Gameplay overview</h2>
+    <p>Each player defends a castle with 3,000 hit points. The match ends when one castle is destroyed.</p></header>
+  <div class="cols c-7-5">
+    <div class="typer" id="typer" aria-label="Demonstration of the arrow minigame">
+      <div class="typer-top"><span>Gold <b id="t-gold" class="gold">0</b></span><span>Streak <b id="t-streak">0</b></span><span>Pays <b id="t-pay" class="gold">15</b></span></div>
+      <div class="keys-row" id="t-keys"><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd></div>
+      <div class="timer-bar"><i id="t-bar"></i></div>
+      <p class="mono">gold = 5 × length × min(1 + 0.2 × streak, 3)</p>
+    </div>
+    <ol class="beats">
+      <li><b>Earning gold</b> Players type arrow sequences. Rows grow from 3 to 8 keys, and a wrong key resets the streak.</li>
+      <li data-step="1"><b>Spending gold</b> The shop has 8 troops, 8 buildings and 7 upgrades. Troops leave your gate one at a time.</li>
+      <li data-step="2"><b>Winning</b> Items that appear on the field grant free powers. The Meteor, at 10,000 gold, destroys the castle directly.</li>
+    </ol>
+  </div>
+  <figure class="strip"><img src="img/shop.webp" width="640" height="250" alt="The in-game shop with eight troop cards and their prices" loading="lazy"><img src="img/arrows.webp" width="640" height="250" alt="The arrow minigame with seven keys, a streak counter and a timer bar" loading="lazy"><img src="img/meteor.webp" width="1280" height="720" alt="A meteor falling toward the red castle while the match continues" loading="lazy"></figure>
+  <details class="deep">
+    <summary>Deep dive: every troop, tower, upgrade, power and rule</summary>
+    <div class="deep-body">
+      <p>Every number below is a row in <code>src/main/resources/db/seed.sql</code>. No game number is hard-coded in the rules; the server reads them into <code>GameConfig</code> at start-up.</p>
+      <h3>Match rules</h3>
+      <table><tr><th>Rule</th><th>Value</th></tr>
+        <tr><td>Castle hit points</td><td>3,000</td></tr>
+        <tr><td>Starting gold</td><td>0</td></tr>
+        <tr><td>Countdown before the start</td><td>3 s, after both players report ready (15 s limit)</td></tr>
+        <tr><td>Overtime</td><td>From 6:00, all gold is doubled</td></tr>
+        <tr><td>Troop cap</td><td>40 per player</td></tr>
+        <tr><td>Spawn queue</td><td>10</td></tr>
+        <tr><td>Selling a building</td><td>Refunds 50%</td></tr>
+        <tr><td>Silent player (AFK)</td><td>Forfeits after 90 s</td></tr>
+        <tr><td>Disconnected player</td><td>Match pauses; forfeit after 60 s</td></tr>
+      </table>
+      <h3>Troops</h3>
+      <div class="scroll"><table><tr><th>Troop</th><th>Gold</th><th>HP</th><th>Damage</th><th>Range</th><th>Speed</th><th>Attack</th><th>Spawn gap</th><th>Type</th><th>Note</th></tr><tr><td>Peasant Militia</td><td>50</td><td>60</td><td>8</td><td>25</td><td>45</td><td>1 s</td><td>0.4 s</td><td>Ground</td><td>Cheap swarm</td></tr><tr><td>Scout</td><td>70</td><td>45</td><td>6</td><td>20</td><td>95</td><td>0.8 s</td><td>0.3 s</td><td>Ground</td><td>Fast; runs past the front line</td></tr><tr><td>Footman</td><td>120</td><td>200</td><td>16</td><td>25</td><td>32</td><td>1 s</td><td>0.8 s</td><td>Ground</td><td>Solid frontline</td></tr><tr><td>Archer</td><td>150</td><td>80</td><td>14</td><td>150</td><td>32</td><td>1.2 s</td><td>0.8 s</td><td>Ground</td><td>Ranged; can hit Griffins</td></tr><tr><td>Knight</td><td>320</td><td>360</td><td>30</td><td>30</td><td>60</td><td>1 s</td><td>1.5 s</td><td>Armored Ground</td><td>Armored; charge doubles first hit</td></tr><tr><td>Griffin Rider</td><td>220</td><td>120</td><td>18</td><td>30</td><td>55</td><td>1 s</td><td>1.2 s</td><td>Air</td><td>Flies over walls</td></tr><tr><td>Battering Ram</td><td>260</td><td>300</td><td>70</td><td>25</td><td>25</td><td>1.5 s</td><td>2 s</td><td>Siege</td><td>Hits buildings only</td></tr><tr><td>Sapper</td><td>400</td><td>120</td><td>450</td><td>25</td><td>38</td><td>-</td><td>2 s</td><td>Ground</td><td>Walks past troops; explodes once</td></tr></table></div>
+      <h3>Towers and buildings</h3>
+      <div class="scroll"><table><tr><th>Building</th><th>Gold</th><th>HP</th><th>Damage</th><th>Range</th><th>Fires every</th><th>Splash</th><th>Targets</th><th>What it does</th></tr><tr><td>Archer Tower</td><td>150</td><td>450</td><td>12</td><td>170</td><td>1 s</td><td>0</td><td>Both</td><td>Hits the enemy troop nearest your castle</td></tr><tr><td>Ballista</td><td>300</td><td>550</td><td>50</td><td>230</td><td>2.5 s</td><td>0</td><td>Ground</td><td>Double damage vs Armored and Siege</td></tr><tr><td>Fire Pot</td><td>350</td><td>500</td><td>22</td><td>130</td><td>2 s</td><td>45</td><td>Ground</td><td>Splash on ground troops</td></tr><tr><td>Bolas Tower</td><td>200</td><td>400</td><td>8</td><td>150</td><td>1.5 s</td><td>0</td><td>Both</td><td>Slows ground troops 50% for 3 s; stuns a Griffin for 1 s</td></tr><tr><td>Windlass</td><td>200</td><td>400</td><td>30</td><td>200</td><td>1.5 s</td><td>0</td><td>Air</td><td>Air only</td></tr><tr><td>Cauldron</td><td>260</td><td>450</td><td>0</td><td>120</td><td>3 s</td><td>0</td><td>Ground</td><td>6 damage per second for 4 s</td></tr><tr><td>Barracks</td><td>240</td><td>500</td><td>0</td><td>0</td><td>-</td><td>0</td><td>None</td><td>Spawns a free militia every 12 s; max 3 alive</td></tr><tr><td>Stone Wall</td><td>100</td><td>1000</td><td>0</td><td>0</td><td>-</td><td>0</td><td>None</td><td>Blocks ground troops; air flies over</td></tr></table></div>
+      <h3>Upgrades</h3>
+      <div class="scroll"><table><tr><th>Upgrade</th><th>Levels</th><th>L1</th><th>L2</th><th>L3</th><th>Effect</th></tr><tr><td>Farms</td><td>3</td><td>300</td><td>600</td><td>1200</td><td>Passive gold; see farms_income settings</td></tr><tr><td>Masonry</td><td>3</td><td>250</td><td>500</td><td>900</td><td>Tower and wall max HP +20% per level</td></tr><tr><td>Blacksmith</td><td>3</td><td>250</td><td>500</td><td>900</td><td>Troop damage +15% per level</td></tr><tr><td>Armory</td><td>3</td><td>250</td><td>500</td><td>900</td><td>Troop max HP +15% per level (new troops only)</td></tr><tr><td>Fletching</td><td>2</td><td>300</td><td>700</td><td>-</td><td>Range +10% per level for ranged units and towers</td></tr><tr><td>Drill Yard</td><td>2</td><td>300</td><td>700</td><td>-</td><td>Spawn gaps -20% per level</td></tr><tr><td>Castle Walls</td><td>2</td><td>400</td><td>800</td><td>-</td><td>Castle max HP +500 and heals 500 per level</td></tr></table></div>
+      <p>Farms pay passive gold at levels 1, 2 and 3: 4, 8 and 14.</p>
+      <h3>Powers</h3>
+      <p>The shop's Powers tab sells only the Meteor. The other five powers drop on your half of the field after a finished row; click the item and the power fires for free. An item lasts 10 s.</p>
+      <div class="scroll"><table><tr><th>Power</th><th>Price</th><th>Cooldown</th><th>Lasts</th><th>Effect</th></tr><tr><td>Rally Horn</td><td>200</td><td>45 s</td><td>10 s</td><td>Troops +30% speed and damage</td></tr><tr><td>Arrow Volley</td><td>250</td><td>40 s</td><td>-</td><td>70 damage to every enemy troop on your half</td></tr><tr><td>Repair Crews</td><td>300</td><td>60 s</td><td>-</td><td>Heals your towers and walls 40% of max HP</td></tr><tr><td>Tar Pit</td><td>200</td><td>45 s</td><td>8 s</td><td>Enemy troops on your half 50% slower</td></tr><tr><td>Streak Shield</td><td>300</td><td>120 s</td><td>30 s</td><td>A wrong key does not break your streak</td></tr><tr><td>Meteor</td><td>10,000</td><td>once a match</td><td>5 s</td><td>Destroys the enemy castle; once per match</td></tr></table></div>
+      <p>The price column is the server-side cost in the power table. For the five drop powers, the player never pays it.</p>
+      <h3>The Meteor</h3>
+      <p>Press M or buy it on the Powers tab, then confirm. It costs 10,000 gold, can be used once per match, falls for 5 s behind a warning banner, and destroys the enemy castle.</p>
+      <h3>Drops</h3>
+      <p>Every finished row rolls 1 to 100 on the server, from the match's seeded generator.</p>
+      <div class="scroll"><table><tr><th>Roll</th><th>Chance</th><th>Drop</th></tr><tr><td>1-33</td><td>33%</td><td>Nothing</td></tr><tr><td>34-36</td><td>3%</td><td>Rally Horn</td></tr><tr><td>37-38</td><td>2%</td><td>Arrow Volley</td></tr><tr><td>39-40</td><td>2%</td><td>Repair Crews</td></tr><tr><td>41-43</td><td>3%</td><td>Tar Pit</td></tr><tr><td>44-45</td><td>2%</td><td>Streak Shield</td></tr><tr><td>46-65</td><td>20%</td><td>Gold (25)</td></tr><tr><td>66-75</td><td>10%</td><td>Gold (100)</td></tr><tr><td>76-82</td><td>7%</td><td>Chest</td></tr><tr><td>83-88</td><td>6%</td><td>Golden Hour relic</td></tr><tr><td>89-93</td><td>5%</td><td>Free militia</td></tr><tr><td>94-97</td><td>4%</td><td>Lightning bolt</td></tr><tr><td>98-100</td><td>3%</td><td>Sabotage crate</td></tr></table></div>
+      <p>Chest: 150 gold. Relic: Golden Hour, minigame gold doubled for 15 s. Crate: one random enemy tower loses 25% of its max HP. Bolt: 40 damage to one random enemy troop.</p>
+      <h3>Kill rewards</h3>
+      <p>Killing a troop has a 35% chance to pay 40% of its price. Destroying a tower has a 60% chance to pay 50% of its price. Only the killer is told, because gold is private.</p>
+      <h3>The minigame</h3>
+      <p>A row starts at 3 arrows and grows by one every two wins, up to 8. A row typed faster than 60 ms per key counts as wrong. The time limit is 850 ms per key, at least 4 s. The server checks all of it, using the time the line arrived on the reader thread.</p>
+      <figure class="code"><figcaption>src/main/java/com/rivalkeeps/server/sim/Economy.java, lines 47-58</figcaption><pre data-src="server/sim/Economy.java:47-58"><code>/** Minigame gold for one completed sequence: base x length x streak multiplier (spec 3.6). */
+static long sequenceGold(com.rivalkeeps.shared.GameConfig config, int length, int streak) {
+    double multiplier = Math.min(1.0 + config.setting("streak_multiplier_step") * streak,
+            config.setting("streak_multiplier_cap"));
+    return Math.round(config.setting("minigame_base_gold") * length * multiplier);
+}
+
+/** Sequence length grows by 1 every two streak wins, from 3 up to 8. */
+static int sequenceLength(com.rivalkeeps.shared.GameConfig config, int streak) {
+    return (int) Math.min(config.setting("sequence_length_start") + streak / 2,
+            config.setting("sequence_length_cap"));
+}</code></pre></figure>
+      <h3>Controls</h3>
+      <table><tr><th>Input</th><th>Action</th></tr>
+        <tr><td>Arrow keys or W A S D</td><td>Type the row to earn gold</td></tr>
+        <tr><td>1 to 8</td><td>Buy a troop</td></tr>
+        <tr><td>M</td><td>Meteor (asks first)</td></tr>
+        <tr><td>Esc</td><td>Game menu: glossary, volume and surrender</td></tr>
+        <tr><td>Enter</td><td>Confirm in a box</td></tr>
+        <tr><td>Mouse</td><td>Shop tabs and buttons. Click a tower, then a glowing slot, to build. Click your own building to sell it</td></tr>
+        <tr><td>Glowing item</td><td>Click it to claim a chest, relic, crate or power</td></tr>
+      </table>
+      <h3>Ways to play</h3>
+      <table><tr><th>Mode</th><th>What happens</th></tr>
+        <tr><td>Tutorial</td><td>A guided practice match from the home screen, with an Advanced tutorial for the rest. Unrated</td></tr>
+        <tr><td>Random match</td><td>Queue and get paired by rating (window 200, widening by 50 every 10 s)</td></tr>
+        <tr><td>Challenge</td><td>Challenge a friend, or any online player by name. A challenge expires after 30 s</td></tr>
+        <tr><td>Play vs AI</td><td>Lord Varek at Easy, Medium, Hard or Very hard</td></tr>
+      </table>
+      <h3>In the game</h3>
+      <img src="img/lobby.webp" width="1280" height="720" alt="The lobby: friends list, tutorial buttons, random match, play versus AI and challenge by name" loading="lazy">
+      <img src="img/battle.webp" width="1280" height="720" alt="A battle: blue castle left, red castle right, troops and towers between, minigame and shop below" loading="lazy">
+    </div>
+  </details>
+</section>
+
+<!-- 3. Design principles -->
+<section class="slide" id="principles" data-time="0:40" data-steps="1" aria-labelledby="prin-h">
+  <header class="head"><h2 id="prin-h">Design principles used</h2>
+    <p>How concurrency, networking, persistence and the user interface are structured.</p></header>
+  <div class="quad">
+    <div><h3>Isolated match state</h3><p>Each match has its own lock. Player states change by compare-and-set, and matches share a tick pool.</p><p class="mono">Match.java<br>MatchManager.java<br>Session.java</p></div>
+    <div><h3>Explicit protocol</h3><p>ServerSocket and Socket with a line-based protocol, heartbeat and reconnect.</p><p class="mono">Server.java<br>ClientConnection.java<br>ServerConnection.java</p></div>
+    <div><h3>Atomic persistence</h3><p>SQLite through JDBC: one writer thread, a read pool of 3, one transaction per match.</p><p class="mono">Storage.java<br>DbWriter.java<br>MatchDao.java</p></div>
+    <div><h3>Single UI thread</h3><p>Swing drawing runs on the Event Dispatch Thread. Motion is interpolated between snapshots.</p><p class="mono">ClientMain.java<br>ScreenRouter.java<br>GamePanel.java</p></div>
+  </div>
+  <ul class="checks" data-step="1">
+    <li>Server-authoritative simulation: clients send requests, the server validates and applies them</li><li>No file, socket or database I/O while a match lock is held</li><li>Optimistic locking on ratings, with rollback and retry</li><li>Game values are stored as data and read into GameConfig</li>
+  </ul>
+  <details class="deep">
+    <summary>Deep dive: design principles and where they are applied</summary>
+    <div class="deep-body">
+      <p>Paths are under <code>src/main/java/com/rivalkeeps/</code> unless stated otherwise.</p>
+      <table><tr><th>Principle</th><th>How it is applied</th><th>Where</th></tr>
+        <tr><td>Server authority</td><td>Clients send requests. The server validates each one and applies it to the match state</td><td><code>server/ActionMessages.java</code>, <code>server/PlayerAction.java</code>, <code>server/Match.java</code></td></tr>
+        <tr><td>Isolation of concurrent matches</td><td>A ReentrantLock per match, a scheduled tick pool and AtomicLong ids; many matches run at once</td><td><code>server/Match.java</code>, <code>server/MatchManager.java</code>, <code>server/ChallengeService.java</code></td></tr>
+        <tr><td>Atomic state transitions</td><td>Players are claimed with compare-and-set, so two threads cannot both take one player</td><td><code>server/Session.java</code>, <code>server/MatchLauncher.java</code></td></tr>
+        <tr><td>Threads separated by role</td><td>An acceptor thread, a reader and a writer per client, and a client heartbeat</td><td><code>server/Server.java</code>, <code>server/ClientConnection.java</code>, <code>client/net/ServerConnection.java</code></td></tr>
+        <tr><td>Fixed-step simulation</td><td>Each match advances every 50 ms; the rules are separate from sockets and the user interface</td><td><code>server/Match.java</code>, <code>server/sim/Simulation.java</code></td></tr>
+        <tr><td>Single-threaded user interface</td><td>Custom-painted battle panel, lobby and tutorial, drawn on the Event Dispatch Thread</td><td><code>client/ClientMain.java</code>, <code>client/ScreenRouter.java</code>, <code>client/screens/GamePanel.java</code></td></tr>
+        <tr><td>Layered data access</td><td>Prepared statements, DAO classes, one writer thread and a read pool</td><td><code>server/db/Storage.java</code>, <code>DbWriter.java</code>, <code>ReadPool.java</code>, <code>ConfigDao.java</code></td></tr>
+        <tr><td>Transactional atomicity</td><td>A match result is committed or rolled back as a whole</td><td><code>server/db/MatchDao.java</code>, <code>server/db/FriendDao.java</code></td></tr>
+        <tr><td>Optimistic locking</td><td>Rating writes check a version column</td><td><code>server/db/MatchDao.java</code></td></tr>
+        <tr><td>Type safety and diagnostics</td><td>Sealed interface, records, enums, generics, lambdas, exceptions, logging and unit tests</td><td><code>server/PlayerAction.java</code>, <code>shared/Message.java</code>, <code>shared/GameLog.java</code></td></tr>
+        <tr><td>Limited dependencies</td><td>sqlite-jdbc 3.54.1.0, JUnit 5.14.4 and Maven plugins</td><td><code>pom.xml</code></td></tr>
+      </table>
+      <h3>A sealed interface for player requests</h3>
+      <p>The compiler knows every kind of request, so the switch that applies one needs no default branch.</p>
+      <figure class="code"><figcaption>src/main/java/com/rivalkeeps/server/PlayerAction.java, lines 16-19</figcaption><pre data-src="server/PlayerAction.java:16-19"><code>public sealed interface PlayerAction permits PlayerAction.BuyTroop, PlayerAction.BuildTower,
+        PlayerAction.SellTower, PlayerAction.BuyUpgrade, PlayerAction.UsePower,
+        PlayerAction.SubmitSequence, PlayerAction.ClaimItem, PlayerAction.Surrender {
+</code></pre></figure>
+    </div>
+  </details>
+</section>
+
+<!-- 4. Architecture -->
+<section class="slide" id="architecture" data-time="1:00" data-steps="4" aria-labelledby="arch-h">
+  <header class="head"><h2 id="arch-h">Client-server architecture</h2>
+    <p>Clients send requests. The server validates them, runs the simulation and sends the state to both players.</p></header>
+  <div class="diagram"><svg viewBox="0 0 1700 620" role="group" aria-label="Architecture: client threads talk over TCP to server threads, which tick matches and save to SQLite"><rect class="zone blue" x="10" y="10" width="440" height="600" rx="14"/><text x="32" y="50" class="z">Client (each player)</text><g class="node " tabindex="0" data-cls="ScreenRouter, GamePanel" data-file="client/screens/GamePanel.java" data-about="A Swing Timer polls the connection and repaints about 60 times a second."><rect x="40" y="80" width="380" height="100" rx="8"/><text x="230.0" y="126.0" class="t">Event Dispatch Thread</text><text x="230.0" y="154.0" class="s">all drawing and input</text></g><g class="node " tabindex="0" data-cls="ServerConnection" data-file="client/net/ServerConnection.java" data-about="Closes a socket that has gone silent for 15 s."><rect x="40" y="210" width="180" height="90" rx="8"/><text x="130.0" y="251.0" class="t">net-heartbeat</text><text x="130.0" y="279.0" class="s">PING every 5 s</text></g><g class="node " tabindex="0" data-cls="ServerConnection" data-file="client/net/ServerConnection.java" data-about="Takes lines from a BlockingQueue and writes them."><rect x="240" y="210" width="180" height="90" rx="8"/><text x="330.0" y="251.0" class="t">net-writer</text><text x="330.0" y="279.0" class="s">sends lines</text></g><g class="node " tabindex="0" data-cls="Sound" data-file="client/audio/Sound.java" data-about="Sounds start off the EDT, so drawing never waits on the sound card."><rect x="40" y="340" width="180" height="90" rx="8"/><text x="130.0" y="381.0" class="t">audio</text><text x="130.0" y="409.0" class="s">loads and plays</text></g><g class="node " tabindex="0" data-cls="ServerConnection" data-file="client/net/ServerConnection.java" data-about="Keeps the newest snapshot, queues the rest. Never touches Swing."><rect x="240" y="340" width="180" height="90" rx="8"/><text x="330.0" y="381.0" class="t">net-reader</text><text x="330.0" y="409.0" class="s">reads lines</text></g><g data-step="1"><rect class="zone red" x="610" y="10" width="1080" height="600" rx="14"/><text x="632" y="50" class="z">Server (authoritative)</text><path class="wire" d="M420 255H650"/><path class="wire" d="M650 385H420"/><text x="530" y="236" class="s">TCP</text><text x="530" y="326" class="s">one line</text><text x="530" y="352" class="s">per message</text><g class="node " tabindex="0" data-cls="Server" data-file="server/Server.java" data-about="One thread. Makes a ClientConnection for each client."><rect x="650" y="80" width="230" height="90" rx="8"/><text x="765.0" y="121.0" class="t">acceptor</text><text x="765.0" y="149.0" class="s">ServerSocket.accept()</text></g><g class="node " tabindex="0" data-cls="ClientConnection" data-file="server/ClientConnection.java" data-about="Decodes lines. Match requests go straight into the match queue."><rect x="650" y="210" width="230" height="90" rx="8"/><text x="765.0" y="251.0" class="t">reader-…</text><text x="765.0" y="279.0" class="s">1 per client</text></g><g class="node " tabindex="0" data-cls="ClientConnection" data-file="server/ClientConnection.java" data-about="A slow client delays only its own writer thread."><rect x="650" y="340" width="230" height="90" rx="8"/><text x="765.0" y="381.0" class="t">writer-…</text><text x="765.0" y="409.0" class="s">1 per client</text></g></g><g data-step="2"><path class="wire" d="M880 255H950"/><path class="wire" d="M1210 255H1260"/><path class="wire" d="M1260 385H1210"/><path class="wire" d="M950 385H880"/><g class="node " tabindex="0" data-cls="Match" data-file="server/Match.java" data-about="Reader threads add requests and the next tick removes them; neither side blocks."><rect x="950" y="210" width="260" height="90" rx="8"/><text x="1080.0" y="251.0" class="t">request queue</text><text x="1080.0" y="279.0" class="s">ConcurrentLinkedQueue</text></g><g class="node " tabindex="0" data-cls="OutgoingQueue" data-file="server/OutgoingQueue.java" data-about="Drops the oldest snapshot when full. Never blocks the tick."><rect x="950" y="340" width="260" height="90" rx="8"/><text x="1080.0" y="381.0" class="t">OutgoingQueue</text><text x="1080.0" y="409.0" class="s">per client, 256</text></g><g class="node" tabindex="0" data-cls="MatchManager" data-file="server/MatchManager.java" data-about="A scheduled pool, one thread per CPU core, runs every match every 50 ms."><rect x="1260" y="150" width="400" height="290" rx="10"/><text x="1460" y="190" class="t">tick-N pool</text><text x="1460" y="218" class="s">every match, every 50 ms</text></g><g class="node locked" tabindex="0" data-cls="Match" data-file="server/Match.java" data-about="One lock per match, held while requests are applied and the simulation advances."><rect x="1290" y="250" width="340" height="150" rx="8"/><text x="1460.0" y="321.0" class="t">match lock</text><text x="1460.0" y="349.0" class="s">ReentrantLock, no I/O inside</text></g><g class="node " tabindex="0" data-cls="Server" data-file="server/Server.java" data-about="Matchmaking, challenge expiry, dropping silent clients, stats line."><rect x="650" y="490" width="230" height="90" rx="8"/><text x="765.0" y="531.0" class="t">lobby-timers</text><text x="765.0" y="559.0" class="s">queue, expiry</text></g></g><g data-step="3"><path class="wire gold" d="M1380 440V490"/><path class="wire gold" d="M1210 535H1230"/><path class="wire gold" d="M1450 535H1480"/><g class="node " tabindex="0" data-cls="ReadPool" data-file="server/db/ReadPool.java" data-about="Reader threads borrow one for logins, friends and the leaderboard."><rect x="950" y="490" width="260" height="90" rx="8"/><text x="1080.0" y="531.0" class="t">read pool</text><text x="1080.0" y="559.0" class="s">3 connections</text></g><g class="node gold" tabindex="0" data-cls="DbWriter" data-file="server/db/DbWriter.java" data-about="Single thread. Saves a finished match in one transaction."><rect x="1240" y="490" width="210" height="90" rx="8"/><text x="1345.0" y="531.0" class="t">db-writer</text><text x="1345.0" y="559.0" class="s">one at a time</text></g><g class="node gold" tabindex="0" data-cls="Database" data-file="server/db/Database.java" data-about="WAL mode allows reads while the single writer is active."><rect x="1480" y="490" width="180" height="90" rx="8"/><text x="1570.0" y="531.0" class="t">SQLite</text><text x="1570.0" y="559.0" class="s">WAL mode</text></g></g><g class="packet" data-step="4" aria-hidden="true"><path id="route" d="M230 130L330 255L765 255L1080 255L1460 325L1080 385L765 385L330 385L230 130"/><g id="pkt"><rect x="-82" y="-20" width="164" height="40" rx="6"/><text y="7">BUY_TROOP</text></g></g></svg><p class="info" id="info" aria-live="polite">Point at a box to see its class and file. The moving marker traces a purchase request and its response.</p></div>
+  <details class="deep">
+    <summary>Deep dive: threads, protocol, heartbeat and reconnect</summary>
+    <div class="deep-body">
+      <h3>Server authority</h3>
+      <p>The client renders the state and plays sounds; game decisions are made on the server. A purchase that the client greys out is still checked by the server, so a modified client cannot spend gold it does not have.</p>
+      <h3>Server threads</h3>
+      <table><tr><th>Thread or pool</th><th>How many</th><th>Job</th></tr>
+        <tr><td><code>acceptor</code></td><td>1</td><td>Waits on <code>ServerSocket.accept()</code> and makes a <code>ClientConnection</code></td></tr>
+        <tr><td><code>reader-…</code></td><td>1 per client</td><td>Reads and decodes lines. Logins, friends and stats run here, because they use the database. Match requests only go into the match's queue</td></tr>
+        <tr><td><code>writer-…</code></td><td>1 per client</td><td>Takes messages from that client's <code>OutgoingQueue</code> and writes them. A slow client delays only its own writer thread</td></tr>
+        <tr><td><code>tick-N</code></td><td>1 per CPU core</td><td>Runs every match's <code>tick()</code> every 50 ms. The AI lord decides here too</td></tr>
+        <tr><td><code>lobby-timers</code></td><td>1</td><td>Matchmaking once a second, challenge expiry, dropping silent clients, a stats log line every 10 s</td></tr>
+        <tr><td><code>db-writer</code></td><td>1</td><td>Every database write, one at a time</td></tr>
+        <tr><td>Read pool</td><td>3 connections</td><td>Borrowed by reader threads for logins, friends lists, leaderboard and stats</td></tr>
+      </table>
+      <h3>Client threads</h3>
+      <table><tr><th>Thread</th><th>Job</th></tr>
+        <tr><td>Event Dispatch Thread</td><td>All drawing and UI. A Swing Timer polls the connection and repaints about 60 times a second</td></tr>
+        <tr><td><code>net-reader</code></td><td>Keeps the newest snapshot in an AtomicReference, queues every other message, reconnects when the socket dies</td></tr>
+        <tr><td><code>net-writer</code></td><td>Sends lines from a BlockingQueue</td></tr>
+        <tr><td><code>net-heartbeat</code></td><td>Sends PING every 5 s and closes a silent socket</td></tr>
+        <tr><td><code>audio</code></td><td>Loads and starts sounds, so the EDT never waits on the sound card</td></tr>
+      </table>
+      <p>Network threads never touch Swing. They only fill the snapshot reference and the message queue, and the EDT reads both.</p>
+      <h3>The protocol</h3>
+      <p>Plain TCP, default port 5555, protocol version 1. One message per line in UTF-8, fields split by <code>|</code>, the first field is the type. User names are limited to letters, digits and underscore. Passwords are Base64 so they cannot contain a separator; this is not encryption.</p>
+      <pre><code>HELLO|1
+LOGIN|name|cGFzc3dvcmQ=
+CHALLENGE|name
+BUY_TROOP|FOOTMAN
+BUILD_TOWER|0|BALLISTA
+SEQ_SUBMIT|17|UDLR
+CLAIM_ITEM|42
+PING</code></pre>
+      <p class="muted">Illustrative field values; the shapes follow <code>server/ActionMessages.java</code>.</p>
+      <table><tr><th>Direction</th><th>Messages</th></tr>
+        <tr><td>Client to server</td><td class="mono">HELLO REGISTER LOGIN RECONNECT LOGOUT PING FRIEND_REQUEST FRIEND_ACCEPT FRIEND_DECLINE FRIEND_REMOVE CHALLENGE CHALLENGE_ACCEPT CHALLENGE_DECLINE QUEUE_JOIN QUEUE_LEAVE PLAY_AI CLAIM_ITEM READY BUY_TROOP BUILD_TOWER SELL_TOWER BUY_UPGRADE USE_POWER SEQ_SUBMIT SURRENDER GET_LEADERBOARD GET_STATS</td></tr>
+        <tr><td>Server to client</td><td class="mono">WELCOME AUTH_OK AUTH_FAIL LOGGED_OUT CONFIG PONG FRIENDS FRIEND_REQUESTS PRESENCE CHALLENGE_IN CHALLENGE_UPDATE MATCH_START QUEUE_STATUS ITEM_SPAWN ITEM_GONE COUNTDOWN SEQ_NEW SEQ_RESULT STATE EVENT PAUSED RESUMED MATCH_END LEADERBOARD STATS ERROR</td></tr>
+      </table>
+      <p>A line the server cannot read gets an <code>ERROR</code> reply. It never closes the connection or crashes a thread; <code>ProtocolAbuseTest</code> sends broken fields to check this.</p>
+      <figure class="code"><figcaption>src/main/java/com/rivalkeeps/shared/MessageCodec.java, lines 20-27</figcaption><pre data-src="shared/MessageCodec.java:20-27"><code>public static String encode(Message message) {
+    StringBuilder line = new StringBuilder(message.type().name());
+    for (String field : message.fields()) {
+        rejectReserved(field);
+        line.append(SEPARATOR).append(field);
+    }
+    return line.toString();
+}</code></pre></figure>
+      <h3>Non-blocking outgoing queue</h3>
+      <p>The tick thread hands messages to <code>OutgoingQueue</code>, a class written for this purpose (an ArrayDeque, a lock and a condition, capacity 256). When it is full, the oldest STATE snapshot is dropped because a newer one is coming.</p>
+      <figure class="code"><figcaption>src/main/java/com/rivalkeeps/server/OutgoingQueue.java, lines 29-45</figcaption><pre data-src="server/OutgoingQueue.java:29-45"><code>/** Returns false only when the client must be dropped: its queue is full of messages that cannot be lost. */
+public boolean offer(Message message) {
+    lock.lock();
+    try {
+        if (closed) {
+            return false;
+        }
+        if (items.size() &gt;= capacity &amp;&amp; !dropOldestSnapshot()) {
+            return message.type() == MessageType.STATE;
+        }
+        items.addLast(message);
+        notEmpty.signal();
+        return true;
+    } finally {
+        lock.unlock();
+    }
+}</code></pre></figure>
+      <h3>Heartbeat and reconnect</h3>
+      <ol>
+        <li>The client sends <code>PING</code> every 5 s; the server answers <code>PONG</code>.</li>
+        <li>The server drops a connection that is silent for 15 s. The client does the same in the other direction.</li>
+        <li>The client tries to reconnect 3 times, 2 s apart (3 s connect timeout).</li>
+        <li>If that player was in a match, the match pauses and the session is kept.</li>
+        <li><code>RECONNECT|token</code>, or a normal log-in, within 60 s puts the player back in their seat. Otherwise they forfeit and the result is saved as <code>DISCONNECT</code>.</li>
+      </ol>
+    </div>
+  </details>
+</section>
+
+<!-- 5. One tick -->
+<section class="slide" id="tick" data-time="1:50" data-steps="3" aria-labelledby="tick-h">
+  <header class="head"><h2 id="tick-h">The 50 ms simulation tick</h2>
+    <p>State is updated under the match lock. File and socket I/O happen after the lock is released.</p></header>
+  <ol class="pipe">
+    <li><span class="ms">lock</span><b>Take the match lock</b><p>One ReentrantLock per match. Matches never wait on each other.</p></li>
+    <li data-step="1"><span class="ms">think</span><b>Drain requests, then simulate</b><p>Each request is checked and applied in one step. Then income, spawning, towers, troops, deaths, meteor, win check.</p></li>
+    <li data-step="2"><span class="ms">copy</span><b>Build one snapshot per player</b><p>Each player sees only their own gold.</p></li>
+    <li data-step="3" class="out"><span class="ms">unlock</span><b>Perform I/O</b><p>Write log lines, hand messages to the outgoing queues, give a finished match to db-writer.</p></li>
+  </ol>
+  <div class="clock" aria-hidden="true"><i></i><span>50 ms</span></div>
+  <details class="deep">
+    <summary>Deep dive: Match.tick() and movement interpolation</summary>
+    <div class="deep-body">
+      <h3>Match.tick()</h3>
+      <p>The whole body is inside try/catch. A task run by <code>scheduleAtFixedRate</code> that throws is silently never run again, which would freeze the match. Here an error ends the match with a result both players can see.</p>
+      <figure class="code"><figcaption>src/main/java/com/rivalkeeps/server/Match.java, lines 140-170</figcaption><pre data-src="server/Match.java:140-170"><code>public boolean tick() {
+    List&lt;Outgoing&gt; out = new ArrayList&lt;&gt;();
+    List&lt;String&gt; lines;
+    RuntimeException failure = null;
+    boolean ended;
+    lock.lock();
+    try {
+        state.observeWallClock(System.nanoTime());
+        ended = advance(out);
+    } catch (RuntimeException e) {
+        failure = e;
+        over = true;
+        ended = true;
+        endReason = "ERROR";
+        // Both players get an end, so a crash shows as a result rather than a frozen screen.
+        sendEnd(out, null, "ERROR");
+    } finally {
+        lines = new ArrayList&lt;&gt;(logLines);
+        logLines.clear();
+        lock.unlock();
+    }
+    // File and console writes happen here, after the lock is released.
+    lines.forEach(LOG::info);
+    if (failure != null) {
+        LOG.log(Level.SEVERE, "match " + id + " stopped after an error; both players were told", failure);
+    }
+    for (Outgoing o : out) {
+        sinks.get(o.to()).send(o.message());
+    }
+    return ended;
+}</code></pre></figure>
+      <h3>Order inside one tick</h3>
+      <ol>
+        <li>Is a player's connection down? Then advance nothing, and tell both PAUSED once a second.</li>
+        <li>Drain the request queue (a <code>ConcurrentLinkedQueue</code> filled by reader threads). A purchase is atomic: the gold is deducted and the troop queued in the same step.</li>
+        <li>A player silent for 90 s forfeits.</li>
+        <li>Run <code>Simulation.step</code>.</li>
+        <li>Collect the messages the rules queued and build the snapshots.</li>
+      </ol>
+      <figure class="code"><figcaption>src/main/java/com/rivalkeeps/server/sim/Simulation.java, lines 17-31</figcaption><pre data-src="server/sim/Simulation.java:17-31"><code>public static void step(MatchState s, long dtMs) {
+    if (s.isEnded()) {
+        return;
+    }
+    s.beginTick(dtMs);
+    s.expireSequences();
+    s.items().expire(s);
+    for (Side side : Side.values()) {
+        Economy.payPassiveIncome(s, side, dtMs);
+    }
+    Spawner.step(s, dtMs);
+    Combat.towersAct(s, dtMs);
+    Combat.troopsAct(s, dtMs);
+    s.removeDead();
+    resolveEnd(s, dtMs);</code></pre></figure>
+      <h3>Movement interpolation</h3>
+      <p>Snapshots arrive every 50 ms but the screen redraws every 16 ms. The client keeps the last two snapshots and draws each troop between its old and new position. The drawn position therefore lags the latest snapshot and is never extrapolated.</p>
+      <figure class="code"><figcaption>src/main/java/com/rivalkeeps/client/render/SnapshotInterpolator.java, lines 36-43</figcaption><pre data-src="client/render/SnapshotInterpolator.java:36-43"><code>double alpha = previous == null ? 1 : clamp((nowNanos - current.arrivedNanos()) / tickNanos);
+Map&lt;Long, EntityView&gt; before = previous == null ? Map.of() : byId(previous);
+for (EntityView entity : current.snapshot().entities()) {
+    EntityView old = before.get(entity.id());
+    double from = old == null ? entity.x() : old.x();
+    troopX.put(entity.id(), from + (entity.x() - from) * alpha);
+}
+return new Frame(current.snapshot(), troopX);</code></pre></figure>
+    </div>
+  </details>
+</section>
+
+<!-- 6. Atomic -->
+<section class="slide" id="atomic" data-time="2:15" data-steps="4" aria-labelledby="atomic-h">
+  <header class="head"><h2 id="atomic-h">Concurrent challenge acceptance</h2>
+    <p>Two players challenged the same target, and both accepts run at the same moment.</p></header>
+  <div class="race">
+    <div class="lane l"><h3>Thread 1: first's challenge</h3>
+      <ol><li data-step="1"><code>first: CHALLENGING → IN_MATCH</code><em class="ok">succeeds</em></li>
+          <li data-step="2"><code>target: LOBBY → IN_MATCH</code><em class="ok">succeeds</em></li>
+          <li data-step="3"><code>match starts</code><em class="ok">first vs target</em></li></ol></div>
+    <div class="state"><span>target's state</span><b class="s0">LOBBY</b><b class="s2" data-step="2">IN_MATCH</b></div>
+    <div class="lane r"><h3>Thread 2: second's challenge</h3>
+      <ol><li data-step="1"><code>second: CHALLENGING → IN_MATCH</code><em class="ok">succeeds</em></li>
+          <li data-step="3"><code>target: LOBBY → IN_MATCH</code><em class="no">fails: no longer LOBBY</em></li>
+          <li data-step="4"><code>second: IN_MATCH → LOBBY</code><em class="undo">undone</em></li></ol></div>
+  </div>
+  <p class="punch" data-step="4">Compare-and-set prevents a player from joining two matches. A test checks this with two concurrent threads.</p>
+  <details class="deep">
+    <summary>Deep dive: locks, compare-and-set and the deadlock rules</summary>
+    <div class="deep-body">
+      <h3>Compare-and-set</h3>
+      <p>A player's state (<code>LOBBY</code>, <code>QUEUED</code>, <code>CHALLENGING</code>, <code>IN_MATCH</code>, <code>DISCONNECTED</code>) lives in an <code>AtomicReference</code>. A change happens only if the state is still what the caller expected.</p>
+      <figure class="code"><figcaption>src/main/java/com/rivalkeeps/server/Session.java, lines 63-66</figcaption><pre data-src="server/Session.java:63-66"><code>/** Moves to the new state only if the player is still in the expected one. Returns true on success. */
+public boolean moveTo(PlayerState from, PlayerState to) {
+    return state.compareAndSet(from, to);
+}</code></pre></figure>
+      <figure class="code"><figcaption>src/main/java/com/rivalkeeps/server/ChallengeService.java, lines 73-95</figcaption><pre data-src="server/ChallengeService.java:73-95"><code>void accept(Session target, long id) {
+    Challenge c = take(id, target);
+    if (c == null) {
+        error(target, "NO_CHALLENGE", "that challenge is no longer open");
+        return;
+    }
+    c.expiry().cancel(false);
+    if (!c.from().moveTo(CHALLENGING, IN_MATCH)) {
+        // The challenger left or was cancelled. Nothing to undo.
+        notify(target, Message.of(MessageType.CHALLENGE_UPDATE, Long.toString(id), "CANCELLED"));
+        return;
+    }
+    if (!target.moveTo(LOBBY, IN_MATCH)) {
+        // The target just accepted another challenge. Put the challenger back in the lobby.
+        c.from().moveTo(IN_MATCH, LOBBY);
+        notify(c.from(), Message.of(MessageType.CHALLENGE_UPDATE, Long.toString(id), "CANCELLED"));
+        error(target, "TARGET_BUSY", "you are already in a match");
+        registry.announce(c.from());
+        return;
+    }
+    c.from().send(Message.of(MessageType.CHALLENGE_UPDATE, Long.toString(id), "ACCEPTED"));
+    starter.startPlayers(c.from(), target);
+}</code></pre></figure>
+      <p><code>ChallengeServiceTest.twoChallengesAcceptedAtOnceMakeExactlyOneMatch</code> runs the race and checks that exactly one match is created, one challenger is in it and the other is back in the lobby.</p>
+      <h3>What protects what</h3>
+      <table><tr><th>Thing</th><th>Protection</th><th>Why</th></tr>
+        <tr><td>One match's game state</td><td>One ReentrantLock per match</td><td>Matches share nothing</td></tr>
+        <tr><td>A player's state</td><td>AtomicReference and compare-and-set</td><td>Two threads cannot both claim a player</td></tr>
+        <tr><td>Requests going into a match</td><td>ConcurrentLinkedQueue</td><td>Reader threads never wait for a tick</td></tr>
+        <tr><td>Messages going to a client</td><td>OutgoingQueue with its own small lock</td><td>The tick thread never waits for a socket</td></tr>
+        <tr><td>Who is online</td><td>ConcurrentHashMap</td><td>Many readers, few writers</td></tr>
+        <tr><td>A session during a drop, return or match end</td><td>The session's own monitor</td><td>Those three cannot interleave</td></tr>
+        <tr><td>The database</td><td>One writer thread, WAL mode for readers</td><td>SQLite allows one writer at a time</td></tr>
+      </table>
+      <h3>Locking rules that prevent deadlock</h3>
+      <ol>
+        <li>A thread holding a match lock takes no other lock and does no I/O: no database, no socket, no file.</li>
+        <li>The match loop never calls the database. Game numbers are loaded once at start-up; events are buffered in memory and saved once, at the end.</li>
+      </ol>
+      <p>Concurrency is also exercised by <code>MatchConcurrencyTest</code>, <code>SessionRegistryTest</code> and <code>MatchmakingQueueTest</code>.</p>
+    </div>
+  </details>
+</section>
+
+<!-- 7. Transaction -->
+<section class="slide" id="transaction" data-time="2:40" data-steps="3" aria-labelledby="tx-h">
+  <header class="head"><h2 id="tx-h">One transaction per match</h2>
+    <p>If a rating changes after it is read, the transaction is rolled back and retried.</p></header>
+  <ol class="tx">
+    <li><code>BEGIN</code><span>on the db-writer thread</span></li>
+    <li><code>INSERT matches, batch INSERT match_events</code><span>the match record and its events</span></li>
+    <li data-step="1"><code>SELECT rating, version</code><span>read both players, then compute Elo</span></li>
+    <li data-step="2" class="bad"><code>UPDATE users … WHERE id = ? AND version = ?</code><span>0 rows changed: ROLLBACK, no partial result is stored</span></li>
+    <li data-step="3" class="good"><code>retry, then COMMIT</code><span>up to 3 attempts</span></li>
+  </ol>
+  <details class="deep">
+    <summary>Deep dive: the 10 tables, MatchDao and Elo</summary>
+    <div class="deep-body">
+      <h3>Schema (<code>src/main/resources/db/schema.sql</code>)</h3>
+      <div class="scroll"><table><tr><th>Table</th><th>Holds</th><th>Columns</th></tr><tr><td>users</td><td>Account, salted password hash, rating, wins, losses, best streak, version</td><td>id, username, password_hash, salt, rating, wins, losses, best_streak, version, is_bot, created_at</td></tr><tr><td>friendships</td><td>One row per pair, pending or accepted</td><td>user_low, user_high, requested_by, status, created_at</td></tr><tr><td>matches</td><td>Players, winner, end reason, seed, duration, times</td><td>id, player_a, player_b, winner, end_reason, seed, duration_ms, started_at, ended_at</td></tr><tr><td>match_events</td><td>What each player did, by tick</td><td>match_id, tick, user_id, event_type, detail</td></tr><tr><td>troop_defs</td><td>Troop values</td><td>id, name, cost, hp, damage, range_units, speed, attack_ms, spawn_gap_ms, armored, movement, explodes_once, description</td></tr><tr><td>tower_defs</td><td>Building values</td><td>id, name, cost, hp, damage, range_units, fire_ms, splash_units, targets, effect, spawn_every_ms, description</td></tr><tr><td>upgrade_defs</td><td>Upgrade prices and effects</td><td>id, name, max_level, cost_l1, cost_l2, cost_l3, value_per_level, description</td></tr><tr><td>power_defs</td><td>Power prices and timers</td><td>id, name, cost, cooldown_ms, duration_ms, once_per_match, value, description</td></tr><tr><td>drop_defs</td><td>The drop table</td><td>roll_min, roll_max, kind, amount</td></tr><tr><td>game_settings</td><td>All other game values, as key and value</td><td>key, value</td></tr></table></div>
+      <h3>The transaction</h3>
+      <figure class="code"><figcaption>src/main/java/com/rivalkeeps/server/db/MatchDao.java, lines 64-82</figcaption><pre data-src="server/db/MatchDao.java:64-82"><code>private NewRatings saveOnce(MatchRecord match) throws SQLException {
+    connection.setAutoCommit(false);
+    try {
+        long matchId = insertMatch(match);
+        insertEvents(matchId, match);
+        checkpoint.at("after-events");
+        NewRatings ratings = match.rated() ? updateRatings(match) : null;
+        raiseBestStreak(match.playerA(), match.bestStreakA());
+        raiseBestStreak(match.playerB(), match.bestStreakB());
+        checkpoint.at("before-commit");
+        connection.commit();
+        return ratings;
+    } catch (SQLException | RuntimeException e) {
+        connection.rollback();
+        throw e;
+    } finally {
+        connection.setAutoCommit(true);
+    }
+}</code></pre></figure>
+      <h3>Optimistic locking</h3>
+      <p>No row is locked while the new ratings are computed. The update only succeeds if the version is still the one that was read.</p>
+      <figure class="code"><figcaption>src/main/java/com/rivalkeeps/server/db/MatchDao.java, lines 165-177</figcaption><pre data-src="server/db/MatchDao.java:165-177"><code>/** The column name is one of two fixed strings chosen in code, never user input. */
+private void writeRating(long userId, int expectedVersion, int newRating, String counter) throws SQLException {
+    String sql = "UPDATE users SET rating = ?, " + counter + " = " + counter
+            + " + 1, version = version + 1 WHERE id = ? AND version = ?";
+    try (PreparedStatement q = connection.prepareStatement(sql)) {
+        q.setInt(1, newRating);
+        q.setLong(2, userId);
+        q.setInt(3, expectedVersion);
+        if (q.executeUpdate() != 1) {
+            throw new VersionConflict();
+        }
+    }
+}</code></pre></figure>
+      <p><code>MatchDaoTest</code> forces a failure halfway and checks that nothing was kept, changes a row underneath the save to check the retry, and checks that it gives up after three tries.</p>
+      <h3>Elo</h3>
+      <p>Everyone starts at 1000. K is 32. The winner gains exactly what the loser loses.</p>
+      <figure class="code"><figcaption>src/main/java/com/rivalkeeps/server/Elo.java, lines 13-17</figcaption><pre data-src="server/Elo.java:13-17"><code>/** Points the winner gains. The expected score comes from the rating gap: an upset gains more. */
+public static int winnerGain(int winnerRating, int loserRating, int k) {
+    double expectedWin = 1.0 / (1.0 + Math.pow(10, (loserRating - winnerRating) / 400.0));
+    return (int) Math.round(k * (1.0 - expectedWin));
+}</code></pre></figure>
+      <h3>The writer thread</h3>
+      <p><code>DbWriter</code> is a single-thread executor named <code>db-writer</code>. SQLite allows one writer at a time, so writes queue in Java instead of failing with a busy error. Every connection turns on WAL journaling, foreign keys and a 5 s busy timeout.</p>
+      <h3>Passwords</h3>
+      <p>Stored as PBKDF2-HMAC-SHA256 hashes with 600,000 iterations and a random 16-byte salt per account, compared in constant time. They still travel unencrypted, so use a throwaway password.</p>
+    </div>
+  </details>
+</section>
+
+<!-- 8. Demo -->
+<section class="slide" id="demo" data-time="2:55" data-steps="0" aria-labelledby="demo-h">
+  <header class="head"><h2 id="demo-h">Live demo</h2><p>A 90-second demonstration against a local server.</p></header>
+  <div class="cols c-6-6">
+    <ol class="script">
+      <li><span>0:00</span>Server up, two clients, log in</li>
+      <li><span>0:15</span>Challenge by name, accept</li>
+      <li><span>0:30</span>Type rows, watch gold and streak</li>
+      <li><span>0:45</span>Buy a Footman, build an Archer Tower</li>
+      <li><span>1:00</span>Claim a drop if one appears</li>
+      <li><span>1:10</span>Close one client: the match pauses</li>
+      <li><span>1:20</span>Log in again: the match resumes</li>
+    </ol>
+    <div class="video-box">
+      <img src="img/battle.webp" width="1280" height="720" alt="A battle in Rival Keeps" loading="lazy">
+      <video id="demo-video" controls preload="none" playsinline poster="img/battle.webp" src="media/demo.mp4" hidden></video>
+      <button type="button" class="btn small" id="play-backup">Play the recorded demo</button>
+    </div>
+  </div>
+  <details class="deep">
+    <summary>Deep dive: demonstration steps and setup</summary>
+    <div class="deep-body">
+      <ol>
+        <li>Start <code>run-server.bat</code>. The server listens on port 5555 and creates the database on first run.</li>
+        <li>Start <code>run-client.bat</code> twice and log in to two accounts.</li>
+        <li>Challenge the second account by user name and accept. This exercises the compare-and-set path.</li>
+        <li>Type arrow rows on one side. The gold, streak and row length update as rows are completed.</li>
+        <li>Buy a Footman (key 3) and build an Archer Tower. Gold is checked and spent inside one tick.</li>
+        <li>If an item appears on your half, click it.</li>
+        <li>Close one client. The other shows the pause countdown. Reopen and log in within 60 s.</li>
+      </ol>
+      <p>With one player, use Play vs AI at Easy. A recorded video (<code>media/demo.mp4</code> next to this page) is the fallback.</p>
+    </div>
+  </details>
+</section>
+
+<!-- 9. Tested and shipped -->
+<section class="slide" id="shipped" data-time="4:25" data-steps="1" aria-labelledby="ship-h">
+  <header class="head"><h2 id="ship-h">Testing and deployment</h2>
+    <p>Tests cover the rules, protocol, database, concurrency and complete matches over real sockets.</p></header>
+  <div class="cols c-5-7">
+    <div class="big"><span class="num" data-count="322">322</span><p>tests, 0 failures, with <code>mvn test</code></p></div>
+    <ul class="checks one">
+      <li>Concurrent challenges to one player</li>
+      <li>Rollback after a forced failure</li>
+      <li>A client sending malformed lines</li>
+      <li>Pause and reconnect over real sockets</li>
+      <li data-step="1">A bot load test: 40 bots, 20 matches at once</li>
+      <li data-step="1">Running on a small cloud VM under systemd, with nightly backups</li>
+    </ul>
+  </div>
+  <details class="deep">
+    <summary>Deep dive: test classes, load test and deployment</summary>
+    <div class="deep-body">
+      <h3>Test classes under <code>src/test/java/com/rivalkeeps/</code></h3>
+      <div class="scroll"><table><tr><th>Package</th><th>Classes</th></tr><tr><td>bot</td><td>BotMainTest</td></tr><tr><td>client</td><td>ClientMainTest, ScreenRouterTest, ScreenRouterTutorialTest</td></tr><tr><td>client/audio</td><td>SoundTest</td></tr><tr><td>client/net</td><td>ClientReconnectTest</td></tr><tr><td>client/render</td><td>AnimatorTest, ArtMapTest, AssetLoaderTest, BattlePaintersTest, CameraTest, EffectsTest, HudTest, ItemIconsTest, SnapshotInterpolatorTest, SpriteStripTest, TickClockTest</td></tr><tr><td>client/screens</td><td>FriendTest, GameMenuTest, GamePanelTest, GlossaryAndTooltipTest, LobbyLayoutTest, LobbyPanesTest, MenuExtrasTest, MinigamePanelTest, PlayPaneTest, ShopBarTest</td></tr><tr><td>client/tutorial</td><td>TutorialGameTest, TutorialOverlayTest, TutorialPanelTest, TutorialScriptTest, TutorialSessionTest</td></tr><tr><td>client/ui</td><td>FadePanelTest</td></tr><tr><td>server</td><td>ChallengeServiceTest, LobbyLoopbackTest, MatchConcurrencyTest, MatchEventTest, MatchmakingQueueTest, MatchPauseTest, MatchTest, OutgoingQueueTest, ProtocolAbuseTest, ReconnectLoopbackTest, ServerLoopbackTest, SessionRegistryTest</td></tr><tr><td>server/ai</td><td>AiDifficultyTest</td></tr><tr><td>server/db</td><td>AuthServiceTest, DatabaseTest, EloTest, FriendDaoTest, MatchDaoTest, PasswordHasherTest, SqlScriptTest, StatsDaoTest</td></tr><tr><td>server/sim</td><td>EconomyTest, MatchActionsTest, MinigameTest, SequenceTimerTest, SimulationTest, VisualEventsTest</td></tr><tr><td>shared</td><td>ArenaTest, GameConfigTest, GameLogTest, MessageCodecTest, SnapshotCodecTest</td></tr></table></div>
+      <h3>Load test</h3>
+      <p><code>run-bots.bat</code> starts <code>bot/BotMain</code>: 40 headless bots log in, challenge each other and play 20 matches at once, then report errors. A run longer than planned counts as stuck.</p>
+      <h3>Deployment (<code>deploy/DEPLOY.md</code>)</h3>
+      <table><tr><th>Piece</th><th>Choice</th></tr>
+        <tr><td>Machine</td><td>Oracle Cloud Always Free VM, 1 GB RAM, Ubuntu 24.04, with a swap file</td></tr>
+        <tr><td>Game server</td><td>One jar run by a systemd service that restarts on crash and reboot</td></tr>
+        <tr><td>Website</td><td>Static files served by Caddy over HTTPS, with download bandwidth capped to protect game traffic</td></tr>
+        <tr><td>Backups</td><td>Nightly SQLite backup from cron</td></tr>
+        <tr><td>Downloads</td><td>Bundles that include the Java runtime, so players install nothing</td></tr>
+        <tr><td>Rollback</td><td>The previous jar is kept and can be copied back</td></tr>
+      </table>
+    </div>
+  </details>
+</section>
+
+<!-- 10. Download -->
+<section class="slide" id="download" data-time="4:40" data-steps="0" aria-labelledby="dl-h">
+  <header class="head"><h2 id="dl-h">Download Rival Keeps</h2><p>The downloads include a Java runtime, so no installation is needed.</p></header>
+  <div class="notice" role="note"><p><b>Rival Keeps is a personal project made to fulfill course requirements. It is not meant for distribution.</b></p><p><b>Use a throwaway password.</b> Passwords are sent unencrypted.</p></div>
+  <div class="dl-grid" id="landing">
+    <article class="dl">
+      <h3>Windows</h3>
+      <p class="muted">About 85 MB, a zip file</p>
+      <a class="btn gold" href="downloads/RivalKeeps-Windows.zip">Download for Windows</a>
+      <p>Right-click the zip and choose Extract All. Open the folder and double-click <b>RivalKeeps.exe</b>.</p>
+      <p>If SmartScreen warns you, click <b>More info</b>, then <b>Run anyway</b>.</p>
+    </article>
+    <article class="dl">
+      <h3>Mac, Apple Silicon</h3>
+      <p class="muted">About 81 MB, for M-series Macs</p>
+      <span class="untested">Untested: not yet tried on a Mac</span>
+      <a class="btn" href="downloads/RivalKeeps-Mac-AppleSilicon.tar.gz">Download for Apple Silicon</a>
+    </article>
+    <article class="dl">
+      <h3>Mac, Intel</h3>
+      <p class="muted">About 75 MB, for Macs with an Intel chip</p>
+      <span class="untested">Untested: not yet tried on a Mac</span>
+      <a class="btn" href="downloads/RivalKeeps-Mac-Intel.tar.gz">Download for Intel</a>
+    </article>
+  </div>
+  <div class="mac">
+    <div><h3>Opening a Mac build</h3>
+      <ol>
+        <li>Double-click the downloaded file to unpack it.</li>
+        <li>Open Terminal.</li>
+        <li>Type <code>sh </code> with a space after it.</li>
+        <li>Drag the <b>play.sh</b> file into the Terminal window.</li>
+        <li>Press Return.</li>
+      </ol></div>
+    <div><p><b>Which chip do I have?</b> Apple menu, About This Mac: "Chip: Apple M1" (or M2, M3...) means Apple Silicon; "Processor: Intel" means Intel.</p>
+      <p><b>"Damaged" or "cannot be opened"?</b> Type <code>xattr -dr com.apple.quarantine </code> in Terminal, drag the RivalKeeps folder into the window, press Return, then run play.sh again.</p></div>
+  </div>
+  <details class="deep">
+    <summary>Deep dive: what is inside the downloads</summary>
+    <div class="deep-body">
+      <p>Each download holds the game jar, the art and sounds, and a Java 21 runtime, set to connect to the game server with no setup.</p>
+      <p><b>Windows:</b> built by <code>deploy/build-client-bundle.bat</code>. SmartScreen warns because the app is not signed.</p>
+      <p><b>Mac:</b> built by <code>deploy/build-mac-bundle.py</code> from Temurin 21 runtimes. <code>play.sh</code> clears the macOS quarantine flag and stops with a message if the Apple Silicon bundle is run on an Intel Mac. Neither Mac build has been tried on a real Mac.</p>
+      <h3>Opening a Mac build</h3>
+      <p>Unpack the file, open Terminal, type <code>sh </code>, drag <b>play.sh</b> into the window and press Return. If macOS says the app is damaged, run <code>xattr -dr com.apple.quarantine </code> on the RivalKeeps folder first.</p>
+    </div>
+  </details>
+</section>
+
+<!-- 11. Close -->
+<section class="slide close" id="code" data-time="4:52" data-steps="0" aria-labelledby="code-h">
+  <header class="head"><h2 id="code-h">Technology stack</h2><p>Thank you. Questions?</p></header>
+  <p><a class="btn gold" data-repo href="" hidden>Read the source code</a></p>
+  <ul class="stack">
+    <li><b>Java 21</b><span>Standard library for threads, sockets, logging and sound</span></li>
+    <li><b>Swing</b><span>Graphical interface with custom painting</span></li>
+    <li><b>ServerSocket and Socket</b><span>TCP networking with a line-based protocol</span></li>
+    <li><b class="sans">JDBC and SQLite</b><span>sqlite-jdbc 3.54.1.0</span></li>
+    <li><b>JUnit 5</b><span>5.14.4</span></li>
+    <li><b>Maven</b><span>Build and packaging plugins</span></li>
+  </ul>
+  <p class="muted">Art: Tiny Swords by Pixel Frog. Music: RandomMind and cynicmusic (CC0). Sound effects: Kenney and artisticdude (CC0). Font: Pixelify Sans (OFL).</p>
+  <details class="deep">
+    <summary>Deep dive: the stack in detail</summary>
+    <div class="deep-body">
+      <table><tr><th>Layer</th><th>Used</th></tr>
+        <tr><td>Language</td><td>Java 21: records, sealed interfaces, switch patterns</td></tr>
+        <tr><td>GUI</td><td>Swing, custom painting</td></tr>
+        <tr><td>Network</td><td>ServerSocket and Socket, one line per message</td></tr>
+        <tr><td>Database</td><td>Plain JDBC, SQLite in WAL mode</td></tr>
+        <tr><td>Sound</td><td><code>javax.sound.sampled</code></td></tr>
+        <tr><td>Logging</td><td><code>java.util.logging</code></td></tr>
+        <tr><td>Tests</td><td>JUnit 5.14.4</td></tr>
+      </table>
+      <p>A Python script (numpy, scipy, soundfile) converted the sound files to WAV. Python is not part of the game.</p>
+      <h3>Packages</h3>
+      <table><tr><th>Package</th><th>Holds</th></tr>
+        <tr><td><code>shared</code></td><td>The protocol and game data types, used by client, server and bots</td></tr>
+        <tr><td><code>server</code></td><td>Connections, lobby, friends, matchmaking, matches, reconnects</td></tr>
+        <tr><td><code>server/sim</code></td><td>The game rules and state, advanced by the match tick</td></tr>
+        <tr><td><code>server/db</code></td><td>JDBC access, schema and seed</td></tr>
+        <tr><td><code>server/ai</code></td><td>The computer opponent, Lord Varek</td></tr>
+        <tr><td><code>client</code></td><td>Screens, rendering, network link, audio, tutorial</td></tr>
+        <tr><td><code>bot</code></td><td>Headless clients for the load test</td></tr>
+      </table>
+      <h3>Known limits</h3>
+      <ul>
+        <li>Passwords travel over plain TCP.</li>
+        <li>Login tokens live in server memory, so a restart logs everyone out and ends running matches.</li>
+        <li>Balance values are initial estimates and have had little playtesting.</li>
+        <li>One battlefield size, 1280 × 720; the window cannot be resized.</li>
+        <li>The Griffin Rider, Battering Ram and Sapper reuse other units' sprites.</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+</main>
+
+<div class="march" aria-hidden="true"><img class="keep-b" src="img/castle-blue.webp" alt=""><img class="keep-r" src="img/castle-red.webp" alt=""><i class="knight"></i></div>
+
+<div class="hud">
+  <span id="hud-count">1 / 11</span>
+  <span id="hud-time">0:00</span>
+  <span id="hud-target"></span>
+  <button type="button" data-act="prev" aria-label="Previous">‹</button>
+  <button type="button" data-act="next" aria-label="Next">›</button>
+  <button type="button" data-act="deep">D  Deep dive</button>
+  <button type="button" data-act="timer">T  Timer</button>
+  <button type="button" data-act="full">F  Full screen</button>
+  <button type="button" data-act="exit">P  Exit</button>
+</div>
+
+<dialog id="dive" aria-labelledby="dive-h">
+  <div class="dive-bar"><h2 id="dive-h">Deep dive</h2><button type="button" class="btn small" id="dive-close">Close (Esc)</button></div>
+  <div class="dive-body" id="dive-body" tabindex="0"></div>
+</dialog>
+
+<script src="scene.js"></script>
+<script src="fx.js"></script>
+<script src="site.js"></script>
 </body>
 </html>

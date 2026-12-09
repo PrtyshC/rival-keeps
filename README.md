@@ -7,7 +7,7 @@ Two rival lords each hold a castle at opposite ends of a battlefield. Gold comes
 ## Quick start (players)
 
 1. Install **Java 21** (Temurin 21 from https://adoptium.net is the easiest).
-2. Download the game zip from the Releases page and unzip it.
+2. Download the game from the download section of the Rival Keeps website and unzip it.
 3. Double-click `run-client.bat` (Windows) or run `./run-client.sh` (Linux and macOS).
 4. Register an account. Either click **Random match** to wait for another player, or pick a level under **Play vs AI** (Easy, Medium, Hard or Very hard) and play the computer straight away.
 
@@ -55,7 +55,7 @@ To play alone: pick a level under **Play vs AI** and click the button. The compu
 | Arrow keys | The minigame. Type the sequence shown to earn gold |
 | Mouse | Shop tabs and buttons. Click a tower, then a glowing slot, to build. Click your own building to sell it |
 | 1 to 8 | Buy a troop |
-| Z, X, C, V, B | Rally Horn, Arrow Volley, Repair Crews, Tar Pit, Streak Shield |
+| W, A, S, D | Same as the arrow keys |
 | M | Meteor (asks first) |
 | Click a glowing item on your half | Claim a chest, relic or crate |
 | Esc | Menu: sound and music volume, surrender |
