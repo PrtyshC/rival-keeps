@@ -8,6 +8,7 @@
   const dive = document.getElementById('dive'), diveBody = document.getElementById('dive-body');
   const scene = document.querySelector('.scene'), face = scene.querySelector('.faceoff');
   const $ = id => document.getElementById(id);
+  const TALK = 440; // planned length in seconds
   const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const seconds = el => el.dataset.time.split(':').reduce((m, s) => m * 60 + +s, 0);
   let cur = 0, step = 0, started = 0, banked = 0, joinTimer = 0, moveTimer = 0;
@@ -56,7 +57,7 @@
     tickTimer();
   }
   function next() {
-    // the five minutes start with the first move off the face-off, unless already running
+    // the talk timer starts with the first move off the face-off, unless already running
     if (cur === 0 && step === 0 && !started && !banked) started = Date.now();
     if (step < steps(cur)) show(cur, step + 1);
     else if (cur < slides.length - 1) show(cur + 1, 0);
@@ -115,11 +116,11 @@
   /* ---- timer ---- */
   const elapsed = () => (banked + (started ? Date.now() - started : 0)) / 1000;
   function tickTimer() {
-    const t = elapsed(), from = seconds(slides[Math.max(0, cur)]), to = slides[cur + 1] ? seconds(slides[cur + 1]) : 300;
-    $('hud-time').textContent = `${clock(t)} / 5:00${started ? '' : ' paused'}`;
+    const t = elapsed(), from = seconds(slides[Math.max(0, cur)]), to = slides[cur + 1] ? seconds(slides[cur + 1]) : TALK;
+    $('hud-time').textContent = `${clock(t)} / ${clock(TALK)}${started ? '' : ' paused'}`;
     $('hud-target').textContent = `slide ${clock(from)} to ${clock(to)}`;
     hud.classList.toggle('late', t > to);
-    hud.classList.toggle('over', t > 300);
+    hud.classList.toggle('over', t > TALK);
   }
   function toggleTimer() {
     if (started) { banked += Date.now() - started; started = 0; } else started = Date.now();

@@ -22,7 +22,7 @@
   <a class="skip" href="#game">Skip to content</a>
   <a class="logo" href="#title">Rival Keeps</a>
   <nav aria-label="Main">
-    <a href="#game">Game</a><a href="#architecture">Architecture</a><a href="#download">Download</a>
+    <a href="#game">Game</a><a href="#blocks">Architecture</a><a href="#download">Download</a>
   </nav>
   <button type="button" class="btn small" data-present>Present</button>
 </header>
@@ -200,8 +200,48 @@ static int sequenceLength(com.rivalkeeps.shared.GameConfig config, int streak) {
   </details>
 </section>
 
+<section class="slide arch" id="blocks" data-time="1:00" data-steps="0" aria-labelledby="blocks-h">
+  <header class="head"><h2 id="blocks-h">The whole project</h2>
+    <p>One jar holds the client, server, bots and shared code. The next slides open each block.</p></header>
+<div class="map g5">
+<div data-n="client" class="blk blue" style="grid-area:1/1"><b>Client</b><em>one JVM per player</em><span>Swing screens and game panel, render and interpolation, audio, network reader and writer, tutorial</span></div>
+<div data-n="bot" class="blk " style="grid-area:2/1"><b>Bot (BotMain)</b><em>its own JVM</em><span>Scripted players for load tests. 1 thread per bot, 4 shared timer threads</span></div>
+<div data-e="bot srv" class="ln wide-only r" style="grid-area:2/2"><span>same protocol<br>over TCP</span></div>
+<div data-e="client bot srv" class="ln b" style="grid-area:1/2"><span>clients and bots: TCP 5555<br>one UTF-8 line per message<br>requests up, state down</span></div>
+<div data-n="srv" class="blk red" style="grid-area:1/3/3/4"><b>Game server</b><em>one JVM, authoritative</em><span>Acceptor, reader and writer threads, outgoing queues, lobby and matchmaking, match request queue, tick pool, simulation, database access</span></div>
+<div data-e="srv db" class="ln b" style="grid-area:1/4"><span>JDBC<br>3 readers, 1 writer</span></div>
+<div data-n="db" class="blk gold" style="grid-area:1/5"><b>SQLite database</b><em>a file on the server</em><span>10 tables in one file, WAL mode: accounts, friendships, match history, game numbers</span></div>
+<div data-e="db bak" class="ln d" style="grid-area:2/4/3/6"><span>nightly cron: backup.sh<br>sqlite3 .backup</span></div>
+<div data-n="bak" class="blk " style="grid-area:3/4/4/6"><b>Backups</b><span>Dated copies of the database, kept 14 days</span></div>
+<div data-n="shared" class="blk wide" style="grid-area:3/1/4/4"><b>Shared module</b><em>compiled into client, server and bots</em><span>Message, MessageType, MessageCodec, SnapshotCodec, Snapshot, GameConfig, definition records, enums, Arena, GameLog</span></div>
+</div>
+<div class="map web">
+<div data-n="browser" class="blk blue"><b>Player's browser</b><span>Opens the website and downloads the Windows or Mac game</span></div>
+<div data-e="browser web" class="ln r"><span>HTTPS</span></div>
+<div data-n="web" class="blk "><b>Web server: Caddy</b><em>ports 80 and 443</em><span>Serves the static site and the download files. Separate from the game server</span></div>
+<div data-n="deploy" class="blk gold"><b>Deployment</b><span>One Linux VM runs the game server (a systemd service that restarts it), SQLite, Caddy and the backup job</span></div>
+</div>
+<p class="arch-note">The client reuses two server parts: <code>Catalog</code> reads the game numbers from the seed (as the bots do), and the tutorial runs a real <code>Match</code> locally.</p>
+  <details class="deep">
+    <summary>Deep dive: build, packages and hosting</summary>
+    <div class="deep-body">
+<h3>One build</h3>
+<p>Maven packs everything into one jar, <code>rival-keeps-1.0-all.jar</code>, with three entry points: <code>ClientMain</code>, <code>ServerMain</code> and <code>BotMain</code>. The only library at run time is the SQLite JDBC driver; JUnit is for tests.</p>
+<table><tr><th>Package</th><th>Holds</th></tr>
+<tr><td><code>shared</code></td><td>Protocol, message codecs, data records, enums, arena geometry, logging</td></tr>
+<tr><td><code>server</code>, <code>server/db</code>, <code>server/ai</code></td><td>Sockets, lobby, matches; database access; the AI lord</td></tr>
+<tr><td><code>server/sim</code></td><td>The game rules, with no sockets, threads or database</td></tr>
+<tr><td><code>client</code></td><td>Screens, rendering, networking, audio, tutorial</td></tr>
+<tr><td><code>bot</code></td><td>Load-test players</td></tr>
+</table>
+<h3>Hosting</h3>
+<ul><li>The game server runs under systemd with a 512 MB heap limit and is restarted 5 s after it stops.</li><li>Caddy serves the website and downloads over HTTPS. It is a separate process from the game server.</li><li><code>backup.sh</code> uses SQLite's online backup, so the server keeps running while it copies. Copies older than 14 days are deleted.</li><li>The Windows and Mac downloads carry their own Java, so players install nothing.</li></ul>
+    </div>
+  </details>
+</section>
+
 <!-- 4. Architecture -->
-<section class="slide" id="architecture" data-time="1:00" data-steps="4" aria-labelledby="arch-h">
+<section class="slide" id="architecture" data-time="1:30" data-steps="4" aria-labelledby="arch-h">
   <header class="head"><h2 id="arch-h">Client-server architecture</h2>
     <p>Clients send requests. The server validates them, runs the simulation and sends the state to both players.</p></header>
   <div class="diagram"><svg viewBox="0 0 1700 620" role="group" aria-label="Architecture: client threads talk over TCP to server threads, which tick matches and save to SQLite"><rect class="zone blue" x="10" y="10" width="440" height="600" rx="14"/><text x="32" y="50" class="z">Client (each player)</text><g class="node " tabindex="0" data-cls="ScreenRouter, GamePanel" data-file="client/screens/GamePanel.java" data-about="A Swing Timer polls the connection and repaints about 60 times a second."><rect x="40" y="80" width="380" height="100" rx="8"/><text x="230.0" y="126.0" class="t">Event Dispatch Thread</text><text x="230.0" y="154.0" class="s">all drawing and input</text></g><g class="node " tabindex="0" data-cls="ServerConnection" data-file="client/net/ServerConnection.java" data-about="Closes a socket that has gone silent for 15 s."><rect x="40" y="210" width="180" height="90" rx="8"/><text x="130.0" y="251.0" class="t">net-heartbeat</text><text x="130.0" y="279.0" class="s">PING every 5 s</text></g><g class="node " tabindex="0" data-cls="ServerConnection" data-file="client/net/ServerConnection.java" data-about="Takes lines from a BlockingQueue and writes them."><rect x="240" y="210" width="180" height="90" rx="8"/><text x="330.0" y="251.0" class="t">net-writer</text><text x="330.0" y="279.0" class="s">sends lines</text></g><g class="node " tabindex="0" data-cls="Sound" data-file="client/audio/Sound.java" data-about="Sounds start off the EDT, so drawing never waits on the sound card."><rect x="40" y="340" width="180" height="90" rx="8"/><text x="130.0" y="381.0" class="t">audio</text><text x="130.0" y="409.0" class="s">loads and plays</text></g><g class="node " tabindex="0" data-cls="ServerConnection" data-file="client/net/ServerConnection.java" data-about="Keeps the newest snapshot, queues the rest. Never touches Swing."><rect x="240" y="340" width="180" height="90" rx="8"/><text x="330.0" y="381.0" class="t">net-reader</text><text x="330.0" y="409.0" class="s">reads lines</text></g><g data-step="1"><rect class="zone red" x="610" y="10" width="1080" height="600" rx="14"/><text x="632" y="50" class="z">Server (authoritative)</text><path class="wire" d="M420 255H650"/><path class="wire" d="M650 385H420"/><text x="530" y="236" class="s">TCP</text><text x="530" y="326" class="s">one line</text><text x="530" y="352" class="s">per message</text><g class="node " tabindex="0" data-cls="Server" data-file="server/Server.java" data-about="One thread. Makes a ClientConnection for each client."><rect x="650" y="80" width="230" height="90" rx="8"/><text x="765.0" y="121.0" class="t">acceptor</text><text x="765.0" y="149.0" class="s">ServerSocket.accept()</text></g><g class="node " tabindex="0" data-cls="ClientConnection" data-file="server/ClientConnection.java" data-about="Decodes lines. Match requests go straight into the match queue."><rect x="650" y="210" width="230" height="90" rx="8"/><text x="765.0" y="251.0" class="t">reader-…</text><text x="765.0" y="279.0" class="s">1 per client</text></g><g class="node " tabindex="0" data-cls="ClientConnection" data-file="server/ClientConnection.java" data-about="A slow client delays only its own writer thread."><rect x="650" y="340" width="230" height="90" rx="8"/><text x="765.0" y="381.0" class="t">writer-…</text><text x="765.0" y="409.0" class="s">1 per client</text></g></g><g data-step="2"><path class="wire" d="M880 255H950"/><path class="wire" d="M1210 255H1260"/><path class="wire" d="M1260 385H1210"/><path class="wire" d="M950 385H880"/><g class="node " tabindex="0" data-cls="Match" data-file="server/Match.java" data-about="Reader threads add requests and the next tick removes them; neither side blocks."><rect x="950" y="210" width="260" height="90" rx="8"/><text x="1080.0" y="251.0" class="t">request queue</text><text x="1080.0" y="279.0" class="s">ConcurrentLinkedQueue</text></g><g class="node " tabindex="0" data-cls="OutgoingQueue" data-file="server/OutgoingQueue.java" data-about="Drops the oldest snapshot when full. Never blocks the tick."><rect x="950" y="340" width="260" height="90" rx="8"/><text x="1080.0" y="381.0" class="t">OutgoingQueue</text><text x="1080.0" y="409.0" class="s">per client, 256</text></g><g class="node" tabindex="0" data-cls="MatchManager" data-file="server/MatchManager.java" data-about="A scheduled pool, one thread per CPU core, runs every match every 50 ms."><rect x="1260" y="150" width="400" height="290" rx="10"/><text x="1460" y="190" class="t">tick-N pool</text><text x="1460" y="218" class="s">every match, every 50 ms</text></g><g class="node locked" tabindex="0" data-cls="Match" data-file="server/Match.java" data-about="One lock per match, held while requests are applied and the simulation advances."><rect x="1290" y="250" width="340" height="150" rx="8"/><text x="1460.0" y="321.0" class="t">match lock</text><text x="1460.0" y="349.0" class="s">ReentrantLock, no I/O inside</text></g><g class="node " tabindex="0" data-cls="Server" data-file="server/Server.java" data-about="Matchmaking, challenge expiry, dropping silent clients, stats line."><rect x="650" y="490" width="230" height="90" rx="8"/><text x="765.0" y="531.0" class="t">lobby-timers</text><text x="765.0" y="559.0" class="s">queue, expiry</text></g></g><g data-step="3"><path class="wire gold" d="M1380 440V490"/><path class="wire gold" d="M1210 535H1230"/><path class="wire gold" d="M1450 535H1480"/><g class="node " tabindex="0" data-cls="ReadPool" data-file="server/db/ReadPool.java" data-about="Reader threads borrow one for logins, friends and the leaderboard."><rect x="950" y="490" width="260" height="90" rx="8"/><text x="1080.0" y="531.0" class="t">read pool</text><text x="1080.0" y="559.0" class="s">3 connections</text></g><g class="node gold" tabindex="0" data-cls="DbWriter" data-file="server/db/DbWriter.java" data-about="Single thread. Saves a finished match in one transaction."><rect x="1240" y="490" width="210" height="90" rx="8"/><text x="1345.0" y="531.0" class="t">db-writer</text><text x="1345.0" y="559.0" class="s">one at a time</text></g><g class="node gold" tabindex="0" data-cls="Database" data-file="server/db/Database.java" data-about="WAL mode allows reads while the single writer is active."><rect x="1480" y="490" width="180" height="90" rx="8"/><text x="1570.0" y="531.0" class="t">SQLite</text><text x="1570.0" y="559.0" class="s">WAL mode</text></g></g><g class="packet" data-step="4" aria-hidden="true"><path id="route" d="M230 130L330 255L765 255L1080 255L1460 325L1080 385L765 385L330 385L230 130"/><g id="pkt"><rect x="-82" y="-20" width="164" height="40" rx="6"/><text y="7">BUY_TROOP</text></g></g></svg><p class="info" id="info" aria-live="polite">Point at a box to see its class and file. The moving marker traces a purchase request and its response.</p></div>
@@ -284,8 +324,206 @@ public boolean offer(Message message) {
   </details>
 </section>
 
+<section class="slide arch" id="client-threads" data-time="2:20" data-steps="0" aria-labelledby="client-threads-h">
+  <header class="head"><h2 id="client-threads-h">Client: threads and hand-offs</h2>
+    <p><code>main</code> connects, then <code>invokeLater</code> opens the window. Swing is only touched on the Event Dispatch Thread.</p></header>
+<div class="map g5">
+<div data-n="screens" class="blk blue" style="grid-area:1/1"><b>Screens</b><em>Event Dispatch Thread</em><span><code>ScreenRouter</code>, login, lobby. A Swing Timer drains server events every 16 ms. All input starts here</span></div>
+<div data-e="screens writer" class="ln r" style="grid-area:1/2"><span><code>send()</code> adds a line to a <code>LinkedBlockingQueue</code></span></div>
+<div data-n="writer" class="blk " style="grid-area:1/3"><b>Network writer</b><em>thread net-writer</em><span>Takes lines and writes them to the socket</span></div>
+<div data-e="writer server" class="ln r" style="grid-area:1/4"><span>TCP lines to the server</span></div>
+<div data-n="server" class="blk red" style="grid-area:1/5/3/6"><b>Server</b><span>See the server slides</span></div>
+<div data-e="server reader" class="ln pd l" style="grid-area:2/4"><span>TCP lines from the server</span></div>
+<div data-n="reader" class="blk " style="grid-area:2/3"><b>Network reader</b><em>thread net-reader</em><span>Decodes lines, never touches Swing. Reconnects when the socket dies</span></div>
+<div data-e="reader panel" class="ln pd l" style="grid-area:2/2"><span><code>AtomicReference</code>: newest snapshot<br><code>ConcurrentLinkedQueue</code>: other messages</span></div>
+<div data-n="panel" class="blk blue" style="grid-area:2/1"><b>Game panel</b><em>Event Dispatch Thread</em><span>A 16 ms Swing Timer takes the newest snapshot, then repaints</span></div>
+<div data-n="render" class="blk blue" style="grid-area:3/1"><b>Render and interpolation</b><em>Event Dispatch Thread</em><span><code>SnapshotInterpolator</code> draws one tick behind and moves troops smoothly between two snapshots; painters draw the frame</span></div>
+<div data-n="heart" class="blk " style="grid-area:3/3"><b>Heartbeat</b><em>thread net-heartbeat</em><span>Closes a socket that has been silent for 15 s</span></div>
+<div data-e="heart writer" class="ln px u" style="grid-area:3/2"><span>heartbeat: <code>send(PING)</code> every 5 s, into the same writer queue</span></div>
+<div data-n="ui" class="blk blue" style="grid-area:4/1"><b>UI code</b><em>Event Dispatch Thread</em><span>Any screen can ask for a sound or music</span></div>
+<div data-e="ui audio" class="ln r" style="grid-area:4/2"><span><code>Sound.play()</code> submits a task to a one-thread executor</span></div>
+<div data-n="audio" class="blk " style="grid-area:4/3"><b>Audio</b><em>thread audio</em><span>Loads and starts clips, so painting never waits on sound</span></div>
+<div data-n="tutorial" class="blk wide" style="grid-area:4/4/5/6"><b>Tutorial</b><em>thread tutorial-ticker</em><span>A local <code>Match</code> with no network. Hands snapshots and events to the screen the same way the network reader does</span></div>
+</div>
+  <details class="deep">
+    <summary>Deep dive: hand-offs, reconnect and drawing</summary>
+    <div class="deep-body">
+<h3>Why two hand-offs from the reader</h3>
+<p>Only the newest snapshot matters, so it overwrites an <code>AtomicReference</code>. Every other message matters and has an order, so it goes into a queue.</p>
+<figure class="code"><figcaption>src/main/java/com/rivalkeeps/client/net/ServerConnection.java, lines 185-190</figcaption><pre data-src="client/net/ServerConnection.java:185-190"><code>Message message = MessageCodec.decode(line);
+if (message.type() == MessageType.STATE) {
+    latest.set(new Received(SnapshotCodec.fromMessage(message), System.nanoTime()));
+} else if (message.type() != MessageType.PONG) {
+    events.add(message);
+}</code></pre></figure>
+<h3>Drawing</h3>
+<ul><li>Two 16 ms Swing Timers: one in <code>ScreenRouter</code> for messages, one in <code>GamePanel</code> for frames.</li><li><code>SnapshotInterpolator</code> draws one server tick behind and slides troops between two known positions. It never guesses ahead.</li></ul>
+<h3>Losing the connection</h3>
+<ul><li>The old reader thread tries again 3 times, 2 s apart, and sends <code>RECONNECT</code> with the login token.</li><li>Each socket gets its own outgoing queue; a stop marker in it ends the old writer.</li><li><code>net-heartbeat</code> sends <code>PING</code> every 5 s and closes a socket that has been silent for 15 s.</li></ul>
+<h3>Sound and tutorial</h3>
+<ul><li>One <code>audio</code> thread. Each effect has 3 clips, and repeats closer than 45 ms are skipped.</li><li>The tutorial runs a real <code>Match</code> on <code>tutorial-ticker</code> and gives the battle screen the same kind of snapshot reference and event queue.</li></ul>
+    </div>
+  </details>
+</section>
+
+<section class="slide arch" id="match-threads" data-time="2:50" data-steps="0" aria-labelledby="match-threads-h">
+  <header class="head"><h2 id="match-threads-h">Server: one match, thread by thread</h2>
+    <p>Requests flow in through a queue, state flows out through a queue. Neither network thread waits for the simulation.</p></header>
+<div class="map loop">
+<div data-n="c1" class="blk blue" style="grid-area:1/1"><b>Client</b><span>sends a request</span></div>
+<div data-e="c1 rd" class="ln r" style="grid-area:1/2"><span>TCP line</span></div>
+<div data-n="rd" class="blk red" style="grid-area:1/3"><b>Reader</b><em>thread reader-…, 1 per client</em><span><code>Server.route</code> calls <code>Match.submit</code> and returns at once</span></div>
+<div data-e="rd rq" class="ln r" style="grid-area:1/4"><span><code>add()</code></span></div>
+<div data-n="rq" class="blk queue" style="grid-area:1/5"><b>Match request queue</b><span><code>ConcurrentLinkedQueue</code>: no lock, one per match</span></div>
+<div data-e="rq tick" class="ln r" style="grid-area:1/6"><span><code>poll()</code> all, each tick</span></div>
+<div data-n="tick" class="blk gold" style="grid-area:1/7/3/8"><b>Tick pool</b><em>threads tick-1…N, N = CPU cores</em><span>Runs <code>Match.tick()</code> every 50 ms.<br><br>Under the match lock:<br>1. apply the requests<br>2. <code>Simulation.step</code> (rules only)<br>3. build one snapshot per player<br><br>Unlock, then send. No I/O or database inside the lock</span></div>
+<div data-e="tick oq" class="ln l" style="grid-area:2/6"><span><code>offer()</code> after unlock, never blocks</span></div>
+<div data-n="oq" class="blk queue" style="grid-area:2/5"><b>Outgoing queue</b><span>Bounded, 256 per client. When full, the oldest STATE is dropped</span></div>
+<div data-e="oq wr" class="ln l" style="grid-area:2/4"><span><code>take()</code>, waits</span></div>
+<div data-n="wr" class="blk red" style="grid-area:2/3"><b>Writer</b><em>thread writer-…, 1 per client</em><span>Encodes and writes. A slow client delays only itself</span></div>
+<div data-e="wr c2" class="ln l" style="grid-area:2/2"><span>TCP line</span></div>
+<div data-n="c2" class="blk blue" style="grid-area:2/1"><b>Client</b><span>receives state</span></div>
+<div data-n="ai" class="blk " style="grid-area:3/1/4/4"><b>AI lord</b><em>on the tick pool</em><span><code>AiLord</code> stands in for a second player. It reads the snapshot it is sent and calls <code>Match.submit</code>, like a reader does</span></div>
+<div data-n="end" class="blk wide" style="grid-area:3/5/4/8"><b>Match end</b><em>on the tick pool</em><span>The tick thread hands the result to <code>db-writer</code> with <code>saveMatch()</code> and does not wait (next slide)</span></div>
+</div>
+<p class="arch-note">Reader threads do take the match lock briefly for READY, disconnect and rejoin.</p>
+  <details class="deep">
+    <summary>Deep dive: the queues and the tick</summary>
+    <div class="deep-body">
+<h3>Getting in</h3>
+<p><code>Match.submit</code> only adds to a lock-free queue. The reader thread stamps the time as the request arrives, so waiting for the next tick is not counted against the player.</p>
+<figure class="code"><figcaption>src/main/java/com/rivalkeeps/server/Match.java, lines 108-110</figcaption><pre data-src="server/Match.java:108-110"><code>public void submit(Side side, PlayerAction action) {
+    requests.add(new Submitted(side, action));
+}</code></pre></figure>
+<h3>The tick</h3>
+<ul><li>Each match is one fixed-rate task on the pool, so it never runs two ticks at once; different matches run in parallel.</li><li>Under the lock: apply requests, step the rules, build the snapshots.</li><li>After unlock: write the log lines and hand messages to the outgoing queues.</li><li>If a tick throws, the match ends as <code>ERROR</code> and both players are told.</li><li>If a player disconnects, the match keeps ticking but nothing advances. After 60 s they forfeit.</li></ul>
+<figure class="code"><figcaption>src/main/java/com/rivalkeeps/server/Match.java, lines 161-168</figcaption><pre data-src="server/Match.java:161-168"><code>// File and console writes happen here, after the lock is released.
+lines.forEach(LOG::info);
+if (failure != null) {
+    LOG.log(Level.SEVERE, "match " + id + " stopped after an error; both players were told", failure);
+}
+for (Outgoing o : out) {
+    sinks.get(o.to()).send(o.message());
+}</code></pre></figure>
+<h3>Getting out</h3>
+<p>Each client has a bounded queue of 256 messages. A new <code>STATE</code> makes an old one worthless, so the oldest is dropped. Other messages are never dropped; a client whose queue is full of them is disconnected.</p>
+    </div>
+  </details>
+</section>
+
+<section class="slide arch" id="db-threads" data-time="3:20" data-steps="0" aria-labelledby="db-threads-h">
+  <header class="head"><h2 id="db-threads-h">Server: lobby and database</h2>
+    <p>The match loop never calls the database. Slow work runs on network, timer and writer threads.</p></header>
+<div class="map g5">
+<div data-n="acc" class="blk red" style="grid-area:1/1"><b>Acceptor</b><em>thread acceptor</em><span><code>ServerSocket.accept()</code></span></div>
+<div data-e="acc rw" class="ln r" style="grid-area:1/2"><span>makes a <code>ClientConnection</code>, starts 2 threads</span></div>
+<div data-n="rw" class="blk red" style="grid-area:1/3"><b>Reader and writer</b><em>reader-…, writer-…</em><span>One pair per client. The reader runs <code>Server.route</code></span></div>
+<div data-e="rw lobby" class="ln r" style="grid-area:1/4"><span>method call, same thread</span></div>
+<div data-n="lobby" class="blk wide" style="grid-area:1/5"><b>Lobby and matchmaking</b><em>runs on reader threads</em><span><code>SessionRegistry</code>, <code>LoginHandler</code>, <code>ChallengeService</code>, <code>MatchmakingQueue</code>, <code>FriendService</code>, <code>StatsService</code>. Sessions and login tokens live in memory</span></div>
+<div data-n="timers" class="blk " style="grid-area:2/1"><b>Lobby timers</b><em>thread lobby-timers</em><span>Pairs the random queue every 1 s, expires challenges, drops silent clients, logs stats</span></div>
+<div data-e="timers launch" class="ln r" style="grid-area:2/2"><span>pairs a queued match</span></div>
+<div data-n="launch" class="blk " style="grid-area:2/3"><b>MatchLauncher</b><em>reader-… or lobby-timers</em><span>Creates the <code>Match</code>. The lobby calls it on whichever thread completed the pairing</span></div>
+<div data-e="launch tick" class="ln r" style="grid-area:2/4"><span>schedules it every 50 ms</span></div>
+<div data-n="tick" class="blk gold" style="grid-area:2/5"><b>Tick pool</b><em>tick-1…N</em><span>Runs the matches</span></div>
+<div data-n="reads" class="blk red" style="grid-area:3/1"><b>Lobby reads</b><em>reader-…</em><span>Login, friends, leaderboard, stats</span></div>
+<div data-e="reads pool" class="ln r" style="grid-area:3/2"><span><code>read()</code>: borrow a connection</span></div>
+<div data-n="pool" class="blk queue" style="grid-area:3/3"><b>Read pool</b><span>3 connections in an <code>ArrayBlockingQueue</code></span></div>
+<div data-e="pool sql" class="ln r" style="grid-area:3/4"><span>SELECT</span></div>
+<div data-n="writes" class="blk red" style="grid-area:4/1"><b>Writes</b><em>reader-…, tick-N</em><span>Register and friend changes (reader submits and waits). Match results (tick submits, no wait)</span></div>
+<div data-e="writes writer" class="ln r" style="grid-area:4/2"><span>submit to a one-thread executor queue</span></div>
+<div data-n="writer" class="blk queue" style="grid-area:4/3"><b>Single writer</b><em>thread db-writer</em><span>One write at a time. A match is saved in one transaction, then new ratings are announced to the sessions</span></div>
+<div data-e="writer sql" class="ln r" style="grid-area:4/4"><span>INSERT, UPDATE, DELETE</span></div>
+<div data-n="sql" class="blk gold" style="grid-area:3/5/5/6"><b>SQLite</b><em>one file</em><span>WAL mode: reads run while the writer writes</span></div>
+</div>
+  <details class="deep">
+    <summary>Deep dive: matchmaking and database access</summary>
+    <div class="deep-body">
+<h3>Pairing without two matches for one player</h3>
+<p>A player's state changes with an atomic compare-and-set, so a challenge and the random queue cannot both claim them. The queue claims both players or neither, then starts the match outside its lock.</p>
+<figure class="code"><figcaption>src/main/java/com/rivalkeeps/server/MatchmakingQueue.java, lines 144-154</figcaption><pre data-src="server/MatchmakingQueue.java:144-154"><code>    private static boolean claimBoth(Session a, Session b) {
+        if (!claim(a)) {
+            return false;
+        }
+        if (claim(b)) {
+            return true;
+        }
+        a.moveTo(IN_MATCH, QUEUED);
+        return false;
+    }
+}</code></pre></figure>
+<h3>Database access</h3>
+<ul><li>Reads borrow one of 3 connections and wait if all are busy.</li><li>Writes go to one thread. A reader waits for the answer; the tick thread never waits.</li><li>Passwords are salted PBKDF2-HMAC-SHA256 with 600,000 iterations, computed on the reader thread. Login tokens are kept in memory.</li><li>A finished match is saved in one transaction: the match row, its events and the ratings, or nothing.</li></ul>
+<figure class="code"><figcaption>src/main/java/com/rivalkeeps/server/db/DbWriter.java, lines 30-38</figcaption><pre data-src="server/db/DbWriter.java:30-38"><code>public &lt;T&gt; CompletableFuture&lt;T&gt; submit(SqlWork&lt;T&gt; work) {
+    return CompletableFuture.supplyAsync(() -&gt; {
+        try {
+            return work.run(connection);
+        } catch (SQLException e) {
+            throw new CompletionException(e);
+        }
+    }, thread);
+}</code></pre></figure>
+    </div>
+  </details>
+</section>
+
+<section class="slide arch" id="tables" data-time="3:45" data-steps="0" aria-labelledby="tables-h">
+  <header class="head"><h2 id="tables-h">Database: 10 tables</h2>
+    <p>The top four are written while the server runs. The six below are seeded from <code>seed.sql</code> and loaded once into <code>GameConfig</code> at start-up.</p></header>
+<div class="map db">
+<div class="col"><div data-n="friendships" class="blk tbl "><b><code>friendships</code></b><span>user_low, user_high (key), requested_by, status, created_at</span></div>
+</div>
+<div data-e="friendships users" class="ln r"><span>3 columns reference <code>users.id</code></span></div>
+<div class="col"><div data-n="users" class="blk tbl blue"><b><code>users</code></b><span>id, username, password_hash, salt, rating, wins, losses, best_streak, version, is_bot, created_at</span></div>
+</div>
+<div data-e="matches users" class="ln l"><span><code>player_a</code>, <code>player_b</code>, <code>winner</code> reference <code>users.id</code></span></div>
+<div class="col"><div data-n="matches" class="blk tbl "><b><code>matches</code></b><span>id, player_a, player_b, winner, end_reason, seed, duration_ms, started_at, ended_at</span></div>
+<div data-e="events matches" class="ln u"><span><code>match_id</code> references <code>matches.id</code></span></div>
+<div data-n="events" class="blk tbl "><b><code>match_events</code></b><span>match_id, tick, user_id (references users), event_type, detail</span></div>
+</div>
+</div>
+<h3>Game numbers</h3>
+<div class="map defs">
+<div data-n="d1" class="blk tbl gold"><b><code>troop_defs</code></b><span>cost, hp, damage, range, speed</span></div>
+<div data-n="d2" class="blk tbl gold"><b><code>tower_defs</code></b><span>cost, hp, damage, range, effect</span></div>
+<div data-n="d3" class="blk tbl gold"><b><code>upgrade_defs</code></b><span>max level, costs, value</span></div>
+<div data-n="d4" class="blk tbl gold"><b><code>power_defs</code></b><span>cost, cooldown, duration</span></div>
+<div data-n="d5" class="blk tbl gold"><b><code>drop_defs</code></b><span>roll range, kind, amount</span></div>
+<div data-n="d6" class="blk tbl gold"><b><code>game_settings</code></b><span>key and value</span></div>
+</div>
+  <details class="deep">
+    <summary>Deep dive: schema rules and transactions</summary>
+    <div class="deep-body">
+<h3>Rules the schema enforces</h3>
+<table><tr><th>Table</th><th>Rule</th></tr>
+<tr><td><code>users</code></td><td><code>username</code> is unique; <code>version</code> guards rating updates</td></tr>
+<tr><td><code>friendships</code></td><td>Key is (<code>user_low</code>, <code>user_high</code>) with low &lt; high, so a pair has one row. Status is <code>PENDING</code> or <code>ACCEPTED</code></td></tr>
+<tr><td><code>matches</code></td><td><code>winner</code> is empty for a draw</td></tr>
+<tr><td><code>match_events</code></td><td>Indexed by match, and by user and event type</td></tr>
+<tr><td><code>drop_defs</code></td><td>Unique <code>roll_min</code>, so seeding again adds no duplicates</td></tr>
+</table>
+<h3>Every connection</h3>
+<p>WAL journal mode, foreign keys on, and a 5 s wait for locks.</p>
+<h3>Optimistic version check</h3>
+<p>A rating is written only if <code>version</code> is still the one that was read. Otherwise the whole save is rolled back and tried again.</p>
+<figure class="code"><figcaption>src/main/java/com/rivalkeeps/server/db/MatchDao.java, lines 166-176</figcaption><pre data-src="server/db/MatchDao.java:166-176"><code>private void writeRating(long userId, int expectedVersion, int newRating, String counter) throws SQLException {
+    String sql = "UPDATE users SET rating = ?, " + counter + " = " + counter
+            + " + 1, version = version + 1 WHERE id = ? AND version = ?";
+    try (PreparedStatement q = connection.prepareStatement(sql)) {
+        q.setInt(1, newRating);
+        q.setLong(2, userId);
+        q.setInt(3, expectedVersion);
+        if (q.executeUpdate() != 1) {
+            throw new VersionConflict();
+        }
+    }</code></pre></figure>
+<h3>What is saved</h3>
+<p>A match against the AI lord is saved under its account but not rated. A cancelled match is not saved.</p>
+    </div>
+  </details>
+</section>
+
 <!-- 5. One tick -->
-<section class="slide" id="tick" data-time="1:50" data-steps="3" aria-labelledby="tick-h">
+<section class="slide" id="tick" data-time="4:10" data-steps="3" aria-labelledby="tick-h">
   <header class="head"><h2 id="tick-h">The 50 ms simulation tick</h2>
     <p>State is updated under the match lock. File and socket I/O happen after the lock is released.</p></header>
   <ol class="pipe">
@@ -369,7 +607,7 @@ return new Frame(current.snapshot(), troopX);</code></pre></figure>
 </section>
 
 <!-- 6. Atomic -->
-<section class="slide" id="atomic" data-time="2:15" data-steps="4" aria-labelledby="atomic-h">
+<section class="slide" id="atomic" data-time="4:35" data-steps="4" aria-labelledby="atomic-h">
   <header class="head"><h2 id="atomic-h">Concurrent challenge acceptance</h2>
     <p>Two players challenged the same target, and both accepts run at the same moment.</p></header>
   <div class="race">
@@ -438,7 +676,7 @@ public boolean moveTo(PlayerState from, PlayerState to) {
 </section>
 
 <!-- 7. Transaction -->
-<section class="slide" id="transaction" data-time="2:40" data-steps="3" aria-labelledby="tx-h">
+<section class="slide" id="transaction" data-time="5:00" data-steps="3" aria-labelledby="tx-h">
   <header class="head"><h2 id="tx-h">One transaction per match</h2>
     <p>If a rating changes after it is read, the transaction is rolled back and retried.</p></header>
   <ol class="tx">
@@ -505,7 +743,7 @@ public static int winnerGain(int winnerRating, int loserRating, int k) {
 </section>
 
 <!-- 8. Demo -->
-<section class="slide" id="demo" data-time="2:55" data-steps="0" aria-labelledby="demo-h">
+<section class="slide" id="demo" data-time="5:15" data-steps="0" aria-labelledby="demo-h">
   <header class="head"><h2 id="demo-h">Live demo</h2><p>A 90-second demonstration against a local server.</p></header>
   <div class="cols c-6-6">
     <ol class="script">
@@ -541,7 +779,7 @@ public static int winnerGain(int winnerRating, int loserRating, int k) {
 </section>
 
 <!-- 9. Tested and shipped -->
-<section class="slide" id="shipped" data-time="4:25" data-steps="1" aria-labelledby="ship-h">
+<section class="slide" id="shipped" data-time="6:45" data-steps="1" aria-labelledby="ship-h">
   <header class="head"><h2 id="ship-h">Testing and deployment</h2>
     <p>Tests cover the rules, protocol, database, concurrency and complete matches over real sockets.</p></header>
   <div class="cols c-5-7">
@@ -576,7 +814,7 @@ public static int winnerGain(int winnerRating, int loserRating, int k) {
 </section>
 
 <!-- 10. Download -->
-<section class="slide" id="download" data-time="4:40" data-steps="0" aria-labelledby="dl-h">
+<section class="slide" id="download" data-time="7:00" data-steps="0" aria-labelledby="dl-h">
   <header class="head"><h2 id="dl-h">Download Rival Keeps</h2><p>The downloads include a Java runtime, so no installation is needed.</p></header>
   <div class="notice" role="note"><p><b>Rival Keeps is a personal project made to fulfill course requirements. It is not meant for distribution.</b></p><p><b>Use a throwaway password.</b> Passwords are sent unencrypted.</p></div>
   <div class="dl-grid" id="landing">
@@ -625,7 +863,7 @@ public static int winnerGain(int winnerRating, int loserRating, int k) {
 </section>
 
 <!-- 11. Close -->
-<section class="slide close" id="code" data-time="4:52" data-steps="0" aria-labelledby="code-h">
+<section class="slide close" id="code" data-time="7:12" data-steps="0" aria-labelledby="code-h">
   <header class="head"><h2 id="code-h">Technology stack</h2><p>Thank you. Questions?</p></header>
   <p><a class="btn gold" data-repo href="https://github.com/PrtyshC/rival-keeps-public">Source code: github.com/PrtyshC/rival-keeps-public</a></p>
   <ul class="stack">
@@ -677,7 +915,7 @@ public static int winnerGain(int winnerRating, int loserRating, int k) {
 <div class="march" aria-hidden="true"><img class="keep-b" src="img/castle-blue.webp" alt=""><img class="keep-r" src="img/castle-red.webp" alt=""><i class="knight"></i></div>
 
 <div class="hud">
-  <span id="hud-count">1 / 11</span>
+  <span id="hud-count">1 / 16</span>
   <span id="hud-time">0:00</span>
   <span id="hud-target"></span>
   <button type="button" data-act="prev" aria-label="Previous">‹</button>

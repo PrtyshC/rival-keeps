@@ -109,3 +109,26 @@ const countUp = el => {
   let n = 0;
   const id = setInterval(() => { n = Math.min(end, n + 14); el.textContent = n; if (n === end) clearInterval(id); }, 40);
 };
+
+/* Architecture maps: number the parts for the staggered entrance, and light a block with its links and neighbours. */
+(() => {
+  const seen = new IntersectionObserver(list => {
+    for (const e of list) if (e.isIntersecting) { e.target.classList.add('seen'); seen.unobserve(e.target); }
+  });
+  for (const slide of document.querySelectorAll('.slide.arch')) {
+    const parts = [...slide.querySelectorAll('.map [data-n], .map [data-e]')];
+    parts.forEach((el, i) => el.style.setProperty('--i', i));
+    seen.observe(slide.querySelector('.map'));
+    const light = block => {
+      const links = parts.filter(el => el.dataset.e?.split(' ').includes(block?.dataset.n));
+      const names = new Set(links.flatMap(el => el.dataset.e.split(' ')).concat(block?.dataset.n));
+      for (const el of parts) el.classList.toggle('lit', links.includes(el) || names.has(el.dataset.n));
+      slide.classList.toggle('tracing', !!block);
+    };
+    for (const block of parts.filter(el => el.dataset.n)) {
+      block.tabIndex = 0;
+      block.addEventListener('pointerenter', () => light(block)); block.addEventListener('focus', () => light(block));
+      block.addEventListener('pointerleave', () => light()); block.addEventListener('blur', () => light());
+    }
+  }
+})();

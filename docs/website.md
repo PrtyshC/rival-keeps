@@ -1,16 +1,16 @@
-# The website (and the 5-minute presentation)
+# The website (and the 7-minute presentation)
 
-`deploy/site/` is one static page. It scrolls like a normal site, and turns into an 11-slide deck on a 1920x1080 stage. No build step, no libraries, no network requests; it opens from `file://` by double-click.
+`deploy/site/` is one static page. It scrolls like a normal site, and turns into an 16-slide deck on a 1920x1080 stage. No build step, no libraries, no network requests; it opens from `file://` by double-click.
 
 ## Files
 
 | File | What it holds |
 |---|---|
-| `index.html` | All words, tables, the diagram SVG, the 11 slides and their deep dives |
-| `site.css`, `diagram.css` | Look, both layouts, diagram |
+| `index.html` | All words, tables, the diagram SVG, the 16 slides and their deep dives |
+| `site.css`, `diagram.css` | Look, both layouts, diagrams (packet SVG and the HTML block diagrams) |
 | `site.js` | Presenter mode: scaling, steps, keys, timer, deep-dive dialog, hash restore, video |
 | `scene.js` | Canvas scenery: face-off, panorama, panning world |
-| `fx.js` | Arrow typer, diagram packet, meteor, test counter |
+| `fx.js` | Arrow typer, diagram packet, meteor, test counter, architecture-map highlight |
 | `img/`, `fonts/` | WebP art (Tiny Swords, Pixel Frog) and screenshots, Pixelify Sans |
 | `media/demo.mp4` | Optional backup demo video. Not in the repo; add it by hand |
 
@@ -31,7 +31,7 @@ Open `index.html?deck`, or press P, or click **Present**. Press F for full scree
 | B or . | Blank the screen |
 | P | Leave presenter mode |
 
-The first slide holds the face-off; the first press opens it into the panorama and starts the timer. The bottom bar shows each slide's time window; the clock turns gold when you are behind and red after 5:00. The address (`?deck#atomic.2`) keeps your place across reloads.
+The first slide holds the face-off; the first press opens it into the panorama and starts the timer. The bottom bar shows each slide's time window; the clock turns gold when you are behind and red after 7:20. The address (`?deck#atomic.2`) keeps your place across reloads.
 
 Before the talk: open from the local copy, check zoom is 100%, go full screen, and put the demo video at `deploy/site/media/demo.mp4`.
 
