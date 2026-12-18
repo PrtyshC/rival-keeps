@@ -2,6 +2,10 @@
 
 A real-time, two-player castle siege game written in Java.
 
+**Live site and downloads:** https://rivalkeeps.duckdns.org
+
+**Presentation:** [docs/RivalKeeps-presentation.pdf](docs/RivalKeeps-presentation.pdf) (PDF of the 16-slide deck from the website)
+
 Two rival lords each hold a castle at opposite ends of a battlefield. Gold comes from skill: you earn it by typing arrow-key sequences fast and without mistakes. You spend it on troops to attack, towers to defend, upgrades to grow stronger, and powers to swing a fight. The first lord to destroy the other's castle wins. A ruinously expensive meteor can end the match in one blow.
 
 ## Quick start (players)
